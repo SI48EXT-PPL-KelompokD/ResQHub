@@ -95,6 +95,18 @@ class EarlyWarningService
     }
 
     /**
+     * AC 2: Peringatan aktif yang relevan bagi orang yang membuka halaman.
+     * Warga yang masuk hanya melihat peringatan untuk kabupaten/kotanya;
+     * pengunjung dan peran lain melihat seluruh peringatan aktif.
+     */
+    public function activeForUser(?User $user): Collection
+    {
+        $regency = $user?->isWarga() && filled($user->regency) ? $user->regency : null;
+
+        return $this->activeForPublic($regency);
+    }
+
+    /**
      * AC 2: Jumlah warga penerima notifikasi untuk ditampilkan di detail peringatan.
      */
     public function recipientCount(EarlyWarning $warning): int

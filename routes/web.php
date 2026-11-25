@@ -20,6 +20,8 @@ use App\Livewire\Report\MyReports;
 use App\Livewire\Report\ShowReport;
 use App\Livewire\Report\VerificationQueue;
 use App\Livewire\Report\VerifyReport;
+use App\Livewire\Warning\ActiveWarnings;
+use App\Livewire\Warning\PublicWarning;
 use App\Livewire\Warning\ShowWarning;
 use App\Livewire\Warning\WarningForm;
 use App\Livewire\Warning\WarningList;
@@ -32,6 +34,10 @@ use App\Livewire\Admin\AidNeedForm;
 
 // Rute Publik (Warga & Pengunjung) - PBI-04 Pencarian Posko Terdekat (Haversine)
 Route::get('/posko', ShelterSearch::class)->name('public.shelters');
+
+// Modul A - Peringatan dini aktif untuk warga dan pengunjung (PBI-02)
+Route::get('/peringatan', ActiveWarnings::class)->name('warnings.public');
+Route::get('/peringatan/{warning}', PublicWarning::class)->name('warnings.public.show');
 
 // Beranda publik
 Route::get('/', [HomeController::class, 'index'])->name('home');

@@ -113,6 +113,20 @@ class EarlyWarning extends Model
         return DisasterReport::disasterTypeLabel($this->hazard_type);
     }
 
+    /**
+     * Kelas warna tingkat peringatan untuk tampilan warga: [latar, garis tepi, lencana].
+     *
+     * @return array{0: string, 1: string, 2: string}
+     */
+    public function getLevelToneAttribute(): array
+    {
+        return match ($this->level) {
+            'awas' => ['bg-red-50', 'border-red-700', 'bg-red-700 text-white'],
+            'siaga' => ['bg-orange-50', 'border-orange-600', 'bg-orange-600 text-white'],
+            default => ['bg-yellow-50', 'border-yellow-500', 'bg-yellow-400 text-yellow-950'],
+        };
+    }
+
     public static function levelRank(string $level): int
     {
         return (int) array_search($level, self::LEVELS, true);
