@@ -33,6 +33,11 @@
         </div>
     </header>
 
+    {{-- Peringatan dini aktif untuk wilayah warga --}}
+    @isset($activeWarnings)
+        <x-warning-banner :warnings="$activeWarnings" />
+    @endisset
+
     {{-- Angka utama --}}
     <dl class="grid grid-cols-2 border border-slate-200 bg-white lg:grid-cols-4">
         @foreach ($metrics as $metric)

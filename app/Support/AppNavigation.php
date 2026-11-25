@@ -119,7 +119,7 @@ class AppNavigation
             self::section('Darurat', [
                 self::link('Laporan Saya', 'admin.reports.index', 'document', ['admin.reports.*']),
                 self::soon('Kirim SOS', 'alert'),
-                self::soon('Peringatan Dini', 'bell'),
+                self::link('Peringatan Dini', 'warnings.public', 'bell', ['warnings.public', 'warnings.public.*']),
             ]),
             self::section('Informasi', [
                 self::link('Peta Posko', 'public.shelters', 'map', ['public.shelters']),

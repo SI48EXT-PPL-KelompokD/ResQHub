@@ -6,6 +6,7 @@ use App\Models\DisasterReport;
 use App\Models\GoodsDonation;
 use App\Models\Shelter;
 use App\Models\User;
+use App\Services\EarlyWarningService;
 use App\Services\HealthCheckService;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
@@ -129,6 +130,7 @@ class Dashboard extends Component
                 $this->metric('Posko beroperasi', $this->operationalShelters(), 'saat ini', route('public.shelters')),
             ],
             'myReports' => DisasterReport::query()->ownedBy($user->id)->latest()->take(5)->get(),
+            'activeWarnings' => app(EarlyWarningService::class)->activeForUser($user),
             'mapPoints' => $this->mapPoints(),
         ];
     }
