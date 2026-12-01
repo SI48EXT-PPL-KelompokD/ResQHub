@@ -3,7 +3,9 @@
 namespace App\Providers;
 
 use App\Models\DonationAccount;
+use App\Models\FundDonation;
 use App\Policies\DonationAccountPolicy;
+use App\Policies\FundDonationPolicy;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Facades\Gate;
@@ -47,6 +49,7 @@ class AppServiceProvider extends ServiceProvider
         });
 
         Gate::policy(DonationAccount::class, DonationAccountPolicy::class);
+        Gate::policy(FundDonation::class, FundDonationPolicy::class);
 
         ResetPassword::toMailUsing(function (object $notifiable, string $token) {
             $url = route('password.reset', ['token' => $token, 'email' => $notifiable->getEmailForPasswordReset()]);
