@@ -63,4 +63,12 @@ class DisasterEvent extends Model
     {
         return $this->hasMany(EarlyWarning::class);
     }
+
+    /**
+     * Relasi ke permintaan bantuan darurat (SOS) yang terkait kejadian bencana ini.
+     */
+    public function sosRequests(): HasMany
+    {
+        return $this->hasMany(SosRequest::class);
+    }
 }

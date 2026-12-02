@@ -17,6 +17,15 @@
         ];
     @endphp
 
+    {{-- Peringatan dini aktif --}}
+    @if ($activeWarnings->isNotEmpty())
+        <div class="border-b border-line bg-paper">
+            <div class="mx-auto max-w-7xl px-4 py-4 sm:px-6 lg:px-8">
+                <x-warning-banner :warnings="$activeWarnings" />
+            </div>
+        </div>
+    @endif
+
     {{-- Pembuka: aksi utama berdampingan dengan peta posko yang sebenarnya --}}
     <section class="relative border-b border-line">
         <div class="mx-auto flex max-w-7xl flex-col justify-center px-4 py-12 sm:px-6 lg:min-h-[540px] lg:px-8 lg:py-16">

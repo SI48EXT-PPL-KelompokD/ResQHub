@@ -48,6 +48,13 @@
         marker: null,
         lat: $wire.entangle('lat'),
         lng: $wire.entangle('lng'),
+        address: $wire.entangle('address'),
+        autoAddress: '',
+        suggestedAddress: '',
+        addressLoading: false,
+        addressError: '',
+        addressTimer: null,
+        addressRequest: 0,
         locating: false,
         geoError: '',
         init() {
@@ -92,6 +99,51 @@
             this.lat = Number(parseFloat(lat).toFixed(7));
             this.lng = Number(parseFloat(lng).toFixed(7));
             if (moveMarker) this.placeMarker(this.lat, this.lng);
+            this.lookupAddress();
+        },
+        lookupAddress() {
+            const request = ++this.addressRequest;
+            const lat = this.lat;
+            const lng = this.lng;
+            this.suggestedAddress = '';
+            this.addressError = '';
+            this.addressLoading = true;
+            clearTimeout(this.addressTimer);
+            // Jeda agar klik atau geser beruntun hanya memanggil Nominatim sekali
+            this.addressTimer = setTimeout(async () => {
+                try {
+                    const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18`, {
+                        headers: { 'Accept-Language': 'id,en' },
+                        signal: AbortSignal.timeout(10000)
+                    });
+                    if (!res.ok) throw new Error('reverse geocoding gagal');
+                    const data = await res.json();
+                    if (request !== this.addressRequest) return;
+                    if (!data.display_name) throw new Error('alamat tidak ditemukan');
+                    this.applyAddress(data.display_name.slice(0, 255));
+                } catch (e) {
+                    if (request === this.addressRequest) {
+                        this.addressError = 'Alamat otomatis tidak tersedia. Periksa atau isi alamat secara manual.';
+                    }
+                } finally {
+                    if (request === this.addressRequest) this.addressLoading = false;
+                }
+            }, 1000);
+        },
+        applyAddress(found) {
+            const current = (this.address ?? '').trim();
+            // Alamat yang diketik pelapor tidak ditimpa, hanya ditawarkan sebagai saran
+            if (current === '' || current === this.autoAddress) {
+                this.address = found;
+                this.autoAddress = found.trim();
+            } else if (current !== found.trim()) {
+                this.suggestedAddress = found;
+            }
+        },
+        useSuggestedAddress() {
+            this.address = this.suggestedAddress;
+            this.autoAddress = this.suggestedAddress.trim();
+            this.suggestedAddress = '';
         },
         useMyLocation() {
             this.geoError = '';
@@ -149,6 +201,13 @@
     <div>
         <label for="address" class="block text-xs font-semibold text-slate-600 mb-1">Alamat / Patokan Lokasi <span class="text-red-500">*</span></label>
         <input id="address" type="text" wire:model="address" maxlength="255" placeholder="Nama jalan, RT/RW, desa/kelurahan, kecamatan" class="w-full px-3 py-2.5 text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-600">
+        <p class="text-xs text-slate-500 mt-1">Terisi otomatis dari titik di peta (data &copy; OpenStreetMap) dan tetap bisa diubah.</p>
+        <p x-show="addressLoading" x-cloak class="text-xs text-slate-500 mt-1">Mencari alamat...</p>
+        <p x-show="addressError" x-cloak x-text="addressError" class="text-xs text-amber-600 mt-1"></p>
+        <div x-show="suggestedAddress" x-cloak class="mt-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700">
+            <span>Alamat titik baru: </span><span x-text="suggestedAddress"></span>
+            <button type="button" @click="useSuggestedAddress()" class="ml-1 font-semibold text-blue-600 hover:underline">Pakai alamat ini</button>
+        </div>
         @error('address') <p class="text-xs text-red-600 mt-1">{{ $message }}</p> @enderror
     </div>
 </section>

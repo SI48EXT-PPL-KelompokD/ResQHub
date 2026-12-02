@@ -20,6 +20,11 @@ use App\Livewire\Report\MyReports;
 use App\Livewire\Report\ShowReport;
 use App\Livewire\Report\VerificationQueue;
 use App\Livewire\Report\VerifyReport;
+use App\Livewire\Warning\ActiveWarnings;
+use App\Livewire\Warning\PublicWarning;
+use App\Livewire\Warning\ShowWarning;
+use App\Livewire\Warning\WarningForm;
+use App\Livewire\Warning\WarningList;
 use App\Http\Controllers\Donor\GoodsDonationController;
 use App\Livewire\Admin\DonationAccountManagement;
 use App\Http\Controllers\Admin\ItemController;
@@ -29,6 +34,10 @@ use App\Livewire\Admin\AidNeedForm;
 
 // Rute Publik (Warga & Pengunjung) - PBI-04 Pencarian Posko Terdekat (Haversine)
 Route::get('/posko', ShelterSearch::class)->name('public.shelters');
+
+// Modul A - Peringatan dini aktif untuk warga dan pengunjung (PBI-02)
+Route::get('/peringatan', ActiveWarnings::class)->name('warnings.public');
+Route::get('/peringatan/{warning}', PublicWarning::class)->name('warnings.public.show');
 
 // Beranda publik
 Route::get('/', [HomeController::class, 'index'])->name('home');
@@ -86,6 +95,14 @@ Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () 
     Route::middleware('role:admin')->group(function () {
         Route::get('/verifikasi-laporan', VerificationQueue::class)->name('reports.verification');
         Route::get('/verifikasi-laporan/{report}', VerifyReport::class)->name('reports.verify');
+    });
+
+    // Modul A - Peringatan Dini dan Instruksi Evakuasi (PBI-02) untuk Admin Pusdalops
+    Route::middleware('role:admin')->group(function () {
+        Route::get('/peringatan-dini', WarningList::class)->name('warnings.index');
+        Route::get('/peringatan-dini/buat', WarningForm::class)->name('warnings.create');
+        Route::get('/peringatan-dini/{warning}', ShowWarning::class)->name('warnings.show');
+        Route::get('/peringatan-dini/{warning}/ubah', WarningForm::class)->name('warnings.edit');
     });
 
     //Donation Accounts

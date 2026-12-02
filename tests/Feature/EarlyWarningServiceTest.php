@@ -56,7 +56,12 @@ class EarlyWarningServiceTest extends TestCase
         $rules = (new StoreEarlyWarningRequest)->rules();
 
         $this->assertTrue(Validator::make($this->payload(), $rules)->passes());
-        $this->assertTrue(Validator::make($this->payload(['target_regencies' => null]), $rules)->passes());
+        $this->assertTrue(Validator::make($this->payload(['center_lat' => null, 'center_lng' => null, 'radius_km' => null]), $rules)->passes());
+
+        foreach ([null, []] as $empty) {
+            $radiusOnly = Validator::make($this->payload(['target_regencies' => $empty]), $rules);
+            $this->assertSame(['target_regencies'], array_keys($radiusOnly->errors()->toArray()));
+        }
 
         $invalid = Validator::make($this->payload([
             'level' => 'bahaya',
@@ -66,7 +71,7 @@ class EarlyWarningServiceTest extends TestCase
         ]), $rules);
 
         $this->assertTrue($invalid->fails());
-        foreach (['level', 'target_regencies', 'radius_km', 'ends_at'] as $field) {
+        foreach (['level', 'target_regencies', 'ends_at'] as $field) {
             $this->assertArrayHasKey($field, $invalid->errors()->toArray());
         }
     }
