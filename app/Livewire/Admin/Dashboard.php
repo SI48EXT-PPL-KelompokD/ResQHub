@@ -65,7 +65,7 @@ class Dashboard extends Component
 
         $vulnerable = (int) DB::table('refugees')
             ->whereNull('deleted_at')
-            ->where('status', 'di_posko')
+            ->whereIn('status', ['di_posko', 'pindah'])
             ->whereIn('shelter_id', $shelterIds)
             ->selectRaw('COALESCE(SUM(infants + elderly + pregnant + disabled), 0) as total')
             ->value('total');
