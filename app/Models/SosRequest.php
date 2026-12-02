@@ -140,6 +140,21 @@ class SosRequest extends Model
         return in_array($this->status, [self::STATUS_NEW, self::STATUS_HANDLED], true);
     }
 
+    /**
+     * Status tujuan yang boleh dipilih koordinator dari status saat ini.
+     * Baru → Ditangani/Selesai, Ditangani → Selesai; Selesai dan Dibatalkan sudah final.
+     *
+     * @return list<string>
+     */
+    public function nextStatusesForCoordinator(): array
+    {
+        return match ($this->status) {
+            self::STATUS_NEW => [self::STATUS_HANDLED, self::STATUS_COMPLETED],
+            self::STATUS_HANDLED => [self::STATUS_COMPLETED],
+            default => [],
+        };
+    }
+
     public function scopeOwnedBy($query, int $userId)
     {
         return $query->where('requester_id', $userId);
