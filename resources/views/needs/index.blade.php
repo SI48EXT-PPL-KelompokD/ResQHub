@@ -63,6 +63,7 @@
                             <div class="h-1.5 bg-slate-200">
                                 <div class="h-1.5 bg-brand-600" style="width: {{ $progress }}%"></div>
                             </div>
+                            <p class="mt-1 text-xs text-slate-500">Dijanjikan {{ number_format($need->qty_pledged, 0, ',', '.') }} {{ $need->item->unit }}</p>
                         </div>
                         @php
                             $stillNeeded = max(0, $need->qty_needed - $need->qty_fulfilled - $need->qty_pledged);

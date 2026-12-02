@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Carbon\Carbon;
 
 class DisasterReportSeeder extends Seeder
@@ -104,5 +105,29 @@ class DisasterReportSeeder extends Seeder
         ];
 
         DB::table('report_photos')->upsert($photos, ['id'], ['disaster_report_id', 'path', 'updated_at']);
+
+        foreach ($photos as $photo) {
+            $this->createSamplePhoto($photo['path']);
+        }
+    }
+
+    /**
+     * Gambar contoh agar laporan simulasi tidak menampilkan foto rusak.
+     */
+    private function createSamplePhoto(string $path): void
+    {
+        $disk = Storage::disk('public');
+
+        if (! function_exists('imagecreatetruecolor') || $disk->exists($path)) {
+            return;
+        }
+
+        $image = imagecreatetruecolor(800, 600);
+        imagefill($image, 0, 0, imagecolorallocate($image, 71, 85, 105));
+        imagestring($image, 5, 300, 290, 'Foto contoh (data simulasi)', imagecolorallocate($image, 255, 255, 255));
+
+        ob_start();
+        imagejpeg($image, null, 85);
+        $disk->put($path, ob_get_clean());
     }
 }
