@@ -39,6 +39,10 @@
         </div>
     @endif
 
+    @error('target_regencies')
+        <div class="p-4 rounded-xl bg-rose-50 border border-rose-200 text-sm text-rose-800">{{ $message }}</div>
+    @enderror
+
     @if ($warning->status === \App\Models\EarlyWarning::STATUS_REVOKED)
         <div class="p-4 rounded-xl bg-rose-50 border border-rose-200 text-sm text-rose-800">
             <span class="font-semibold">Peringatan dicabut.</span> Alasan pencabutan: {{ $warning->revoke_reason ?? '-' }}

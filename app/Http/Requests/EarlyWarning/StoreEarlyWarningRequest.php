@@ -15,7 +15,8 @@ class StoreEarlyWarningRequest extends FormRequest
     }
 
     /**
-     * Wilayah sasaran: daftar kabupaten/kota, atau titik pusat dengan radius di peta.
+     * Wilayah sasaran: minimal satu kabupaten/kota (penentu penerima notifikasi),
+     * dengan titik pusat dan radius di peta sebagai penanda area tambahan.
      *
      * @return array<string, mixed>
      */
@@ -25,11 +26,11 @@ class StoreEarlyWarningRequest extends FormRequest
             'title' => ['required', 'string', 'max:255'],
             'hazard_type' => ['required', Rule::in(DisasterReport::DISASTER_TYPES)],
             'level' => ['required', Rule::in(EarlyWarning::LEVELS)],
-            'target_regencies' => ['required_without:radius_km', 'nullable', 'array', 'min:1'],
+            'target_regencies' => ['required', 'array', 'min:1'],
             'target_regencies.*' => ['string', 'max:100'],
             'center_lat' => ['required_with:radius_km', 'nullable', 'numeric', 'between:-90,90'],
             'center_lng' => ['required_with:radius_km', 'nullable', 'numeric', 'between:-180,180'],
-            'radius_km' => ['required_without:target_regencies', 'nullable', 'integer', 'min:1', 'max:500'],
+            'radius_km' => ['nullable', 'integer', 'min:1', 'max:500'],
             'instruction' => ['required', 'string', 'max:2000'],
             'starts_at' => ['required', 'date'],
             'ends_at' => ['required', 'date', 'after:starts_at'],
@@ -48,8 +49,8 @@ class StoreEarlyWarningRequest extends FormRequest
             'hazard_type.required' => 'Jenis ancaman wajib dipilih.',
             'level.required' => 'Tingkat peringatan wajib dipilih.',
             'level.in' => 'Tingkat peringatan harus Waspada, Siaga, atau Awas.',
-            'target_regencies.required_without' => 'Pilih kabupaten/kota sasaran atau tentukan radius di peta.',
-            'radius_km.required_without' => 'Pilih kabupaten/kota sasaran atau tentukan radius di peta.',
+            'target_regencies.required' => 'Pilih minimal satu kabupaten/kota sasaran agar ada warga yang menerima notifikasi.',
+            'target_regencies.min' => 'Pilih minimal satu kabupaten/kota sasaran agar ada warga yang menerima notifikasi.',
             'center_lat.required_with' => 'Titik pusat wilayah sasaran wajib ditentukan di peta.',
             'center_lng.required_with' => 'Titik pusat wilayah sasaran wajib ditentukan di peta.',
             'instruction.required' => 'Instruksi untuk warga wajib diisi.',

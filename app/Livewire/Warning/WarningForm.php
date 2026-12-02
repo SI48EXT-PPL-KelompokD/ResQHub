@@ -184,6 +184,7 @@ class WarningForm extends Component
             'note.max' => 'Catatan pembaruan maksimal 1000 karakter.',
         ];
 
+        $this->resetValidation();
         Validator::make($data, $rules, $messages)->validate();
 
         return $data;

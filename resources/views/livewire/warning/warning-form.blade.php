@@ -95,7 +95,7 @@
     <section class="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 space-y-4">
         <div>
             <h2 class="text-sm font-bold text-slate-800">Wilayah Sasaran <span class="text-red-500">*</span></h2>
-            <p class="text-xs text-slate-500 mt-0.5">Pilih kabupaten/kota, tandai radius dari titik di peta, atau keduanya. Notifikasi dikirim ke warga yang terdaftar di kabupaten/kota sasaran; radius ditampilkan sebagai area di peta.</p>
+            <p class="text-xs text-slate-500 mt-0.5">Pilih minimal satu kabupaten/kota; warga yang terdaftar di sana menerima notifikasi. Radius dari titik di peta bersifat opsional dan ditampilkan sebagai area di peta.</p>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -111,7 +111,7 @@
 
         <label class="inline-flex items-center gap-2 text-sm font-semibold text-slate-700 cursor-pointer">
             <input type="checkbox" wire:model.live="useRadius" class="rounded border-slate-300 text-blue-600 focus:ring-blue-600">
-            Tandai area radius dari titik di peta
+            Tandai area radius dari titik di peta (opsional)
         </label>
 
         <div

@@ -52,6 +52,13 @@ class EarlyWarningService
     {
         $this->authorize($admin, 'publish', $warning);
 
+        // Draf lama bisa saja hanya memakai radius sehingga tidak punya penerima notifikasi
+        if (empty($warning->target_regencies)) {
+            throw ValidationException::withMessages([
+                'target_regencies' => 'Ubah draf dan pilih minimal satu kabupaten/kota sasaran sebelum diterbitkan.',
+            ]);
+        }
+
         $warning->update(['status' => EarlyWarning::STATUS_ACTIVE]);
         ActivityLog::record($admin->id, $warning, 'peringatan_diterbitkan', ['level' => $warning->level]);
 
