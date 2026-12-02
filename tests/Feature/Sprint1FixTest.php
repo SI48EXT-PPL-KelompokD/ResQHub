@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Livewire\Admin\Dashboard;
+use App\Livewire\Admin\DonationAccountManagement;
 use App\Livewire\Admin\HealthCheckManagement;
 use App\Livewire\Admin\StockManagement;
 use App\Models\AidNeed;
@@ -109,5 +111,42 @@ class Sprint1FixTest extends TestCase
         $this->actingAs($this->user('koordinator.budi@resqhub.id'))
             ->postJson(route('admin.refugees.checkout', $refugee), ['checked_out_at' => 'abc'])
             ->assertUnprocessable();
+    }
+
+    public function test_double_transfer_moves_occupancy_once(): void
+    {
+        $budi = $this->user('koordinator.budi@resqhub.id');
+        $targetId = Shelter::where('coordinator_id', $budi->id)->where('id', '!=', 1)->value('id');
+        $service = app(RefugeeService::class);
+        $first = $service->checkIn($budi, ['shelter_id' => 1, 'head_name' => 'Keluarga Uji', 'members' => 2])['refugee'];
+        $second = Refugee::findOrFail($first->id);
+        $before = Shelter::findOrFail($targetId)->occupancy;
+
+        $service->transferShelter($budi, $first, $targetId);
+
+        try {
+            $service->transferShelter($budi, $second, $targetId);
+            $this->fail('Perpindahan kedua seharusnya ditolak.');
+        } catch (ValidationException) {
+            $this->assertSame($before + 2, Shelter::findOrFail($targetId)->occupancy);
+        }
+    }
+
+    public function test_coordinator_dashboard_counts_vulnerable_transferred_refugees(): void
+    {
+        $budi = $this->user('koordinator.budi@resqhub.id');
+        $expected = (int) Refugee::whereIn('shelter_id', $budi->managedShelters()->pluck('id'))
+            ->whereIn('status', ['di_posko', 'pindah'])
+            ->sum(DB::raw('infants + elderly + pregnant + disabled'));
+
+        $metrics = Livewire::actingAs($budi)->test(Dashboard::class)->viewData('metrics');
+
+        $this->assertSame($expected, (int) collect($metrics)->firstWhere('label', 'Kelompok rentan')['value']);
+    }
+
+    public function test_official_account_accepts_bsi_and_bjb(): void
+    {
+        $this->assertContains('Bank Syariah Indonesia (BSI)', DonationAccountManagement::BANKS);
+        $this->assertContains('Bank BJB', DonationAccountManagement::BANKS);
     }
 }
