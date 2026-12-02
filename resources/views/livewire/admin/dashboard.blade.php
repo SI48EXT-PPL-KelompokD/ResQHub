@@ -97,7 +97,7 @@
                     <div class="{{ $panelHead }}">
                         <h2 class="{{ $panelTitle }}">Permintaan SOS terbaru</h2>
                     </div>
-                    <div class="overflow-x-auto">
+                    <div class="relative overflow-x-auto">
                         <table class="w-full min-w-[520px] text-left text-sm">
                             <thead class="border-b border-slate-200 text-[13px] text-slate-600">
                                 <tr>
