@@ -131,7 +131,7 @@ class EarlyWarningAdminPageTest extends TestCase
         Notification::assertNotSentTo($outside, EarlyWarningNotification::class);
     }
 
-    public function test_radius_only_target_is_accepted(): void
+    public function test_radius_requires_at_least_one_regency(): void
     {
         $this->fillForm(Livewire::actingAs($this->admin)->test(WarningForm::class))
             ->set('target_regencies', [])
@@ -140,11 +140,28 @@ class EarlyWarningAdminPageTest extends TestCase
             ->set('center_lng', 107.62)
             ->set('radius_km', 15)
             ->call('saveDraft')
+            ->assertHasErrors(['target_regencies'])
+            ->assertSee('Pilih minimal satu kabupaten/kota sasaran')
+            ->set('target_regencies', ['Kabupaten Bandung'])
+            ->call('saveDraft')
             ->assertHasNoErrors();
 
         $warning = EarlyWarning::firstOrFail();
-        $this->assertNull($warning->target_regencies);
+        $this->assertSame(['Kabupaten Bandung'], $warning->target_regencies);
         $this->assertSame(15, $warning->radius_km);
+    }
+
+    public function test_old_radius_only_draft_cannot_be_published(): void
+    {
+        $warning = $this->makeWarning(['target_regencies' => null, 'status' => EarlyWarning::STATUS_DRAFT]);
+
+        Livewire::actingAs($this->admin)->test(ShowWarning::class, ['warning' => $warning])
+            ->call('publish')
+            ->assertHasErrors(['target_regencies'])
+            ->assertSee('pilih minimal satu kabupaten/kota sasaran sebelum diterbitkan');
+
+        $this->assertSame(EarlyWarning::STATUS_DRAFT, $warning->fresh()->status);
+        Notification::assertNothingSent();
     }
 
     public function test_form_requires_target_area_and_valid_period(): void
