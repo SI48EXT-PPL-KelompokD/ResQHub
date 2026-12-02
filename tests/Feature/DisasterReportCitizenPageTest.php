@@ -40,6 +40,18 @@ class DisasterReportCitizenPageTest extends TestCase
             ->assertSee('leaflet', false);
     }
 
+    public function test_report_forms_fill_address_from_map_point(): void
+    {
+        $report = DisasterReport::factory()->create(['reporter_id' => $this->warga->id]);
+
+        foreach ([route('admin.reports.create'), route('admin.reports.edit', $report)] as $url) {
+            $this->actingAs($this->warga)->get($url)
+                ->assertOk()
+                ->assertSee('nominatim.openstreetmap.org/reverse', false)
+                ->assertSee('Terisi otomatis dari titik di peta');
+        }
+    }
+
     public function test_non_warga_cannot_open_report_pages(): void
     {
         foreach (['admin', 'koordinator', 'relawan'] as $role) {
