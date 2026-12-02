@@ -32,13 +32,17 @@ class GoodsDonationController
         return view('donor.goods-donations.index', compact('donations'));
     }
 
-    public function create(Request $request): View
+    public function create(Request $request): View|RedirectResponse
     {
         Gate::authorize('create', GoodsDonation::class);
 
         $need = $request->filled('aid_need')
             ? AidNeed::query()->where('status', 'terbuka')->findOrFail($request->integer('aid_need'))
-            : AidNeed::query()->where('status', 'terbuka')->firstOrFail();
+            : AidNeed::query()->where('status', 'terbuka')->first();
+
+        if (! $need) {
+            return redirect()->route('needs.public');
+        }
 
         return view('donor.goods-donations.create', [
             'need' => $need,
