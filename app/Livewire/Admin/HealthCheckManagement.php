@@ -105,6 +105,8 @@ class HealthCheckManagement extends Component
 
     public function selectRefugee(int $refugeeId): void
     {
+        $this->ensureNakes();
+
         $refugee = Refugee::with('shelter')->find($refugeeId);
         if ($refugee) {
             $this->refugee_id = $refugee->id;

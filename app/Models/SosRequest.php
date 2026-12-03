@@ -1,0 +1,175 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class SosRequest extends Model
+{
+    use HasFactory;
+
+    public const STATUS_NEW = 'baru';
+
+    public const STATUS_HANDLED = 'ditangani';
+
+    public const STATUS_COMPLETED = 'selesai';
+
+    public const STATUS_CANCELLED = 'dibatalkan';
+
+    public const HELP_EVACUATION = 'evakuasi';
+
+    public const HELP_MEDICAL = 'medis';
+
+    public const HELP_FOOD = 'pangan';
+
+    public const HELP_TYPES = [
+        self::HELP_EVACUATION,
+        self::HELP_MEDICAL,
+        self::HELP_FOOD,
+    ];
+
+    protected $table = 'sos_requests';
+
+    protected $fillable = [
+        'requester_id',
+        'disaster_event_id',
+        'help_type',
+        'people_count',
+        'has_vulnerable',
+        'lat',
+        'lng',
+        'phone_number',
+        'note',
+        'status',
+        'cancel_reason',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'people_count' => 'integer',
+            'has_vulnerable' => 'boolean',
+            'lat' => 'float',
+            'lng' => 'float',
+        ];
+    }
+
+    public function requester(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'requester_id');
+    }
+
+    public function disasterEvent(): BelongsTo
+    {
+        return $this->belongsTo(DisasterEvent::class);
+    }
+
+    /**
+     * Tugas relawan yang dibuat koordinator sebagai tindak lanjut SOS ini.
+     */
+    public function volunteerTasks(): HasMany
+    {
+        return $this->hasMany(VolunteerTask::class);
+    }
+
+    /**
+     * Label jenis bantuan untuk tampilan.
+     *
+     * @return array<string, string>
+     */
+    public static function helpTypeLabels(): array
+    {
+        return [
+            self::HELP_EVACUATION => 'Evakuasi',
+            self::HELP_MEDICAL => 'Medis',
+            self::HELP_FOOD => 'Pangan/Air',
+        ];
+    }
+
+    /**
+     * Label status untuk tampilan.
+     *
+     * @return array<string, string>
+     */
+    public static function statusLabels(): array
+    {
+        return [
+            self::STATUS_NEW => 'Baru',
+            self::STATUS_HANDLED => 'Ditangani',
+            self::STATUS_COMPLETED => 'Selesai',
+            self::STATUS_CANCELLED => 'Dibatalkan',
+        ];
+    }
+
+    public function getHelpTypeLabelAttribute(): string
+    {
+        return self::helpTypeLabels()[$this->help_type] ?? ucfirst((string) $this->help_type);
+    }
+
+    public function getStatusLabelAttribute(): string
+    {
+        return self::statusLabels()[$this->status] ?? ucfirst((string) $this->status);
+    }
+
+    /**
+     * SOS hanya boleh diubah atau dibatalkan pemohon selama masih berstatus Baru.
+     */
+    public function isNew(): bool
+    {
+        return $this->status === self::STATUS_NEW;
+    }
+
+    public function isHandled(): bool
+    {
+        return $this->status === self::STATUS_HANDLED;
+    }
+
+    public function isCancelled(): bool
+    {
+        return $this->status === self::STATUS_CANCELLED;
+    }
+
+    /**
+     * SOS yang masih perlu ditindaklanjuti (Baru atau Ditangani).
+     */
+    public function isOpen(): bool
+    {
+        return in_array($this->status, [self::STATUS_NEW, self::STATUS_HANDLED], true);
+    }
+
+    /**
+     * Status tujuan yang boleh dipilih koordinator dari status saat ini.
+     * Baru → Ditangani/Selesai, Ditangani → Selesai; Selesai dan Dibatalkan sudah final.
+     *
+     * @return list<string>
+     */
+    public function nextStatusesForCoordinator(): array
+    {
+        return match ($this->status) {
+            self::STATUS_NEW => [self::STATUS_HANDLED, self::STATUS_COMPLETED],
+            self::STATUS_HANDLED => [self::STATUS_COMPLETED],
+            default => [],
+        };
+    }
+
+    public function scopeOwnedBy($query, int $userId)
+    {
+        return $query->where('requester_id', $userId);
+    }
+
+    public function scopeOpen($query)
+    {
+        return $query->whereIn('status', [self::STATUS_NEW, self::STATUS_HANDLED]);
+    }
+
+    /**
+     * SOS yang dibatalkan tetap tersimpan untuk audit, tetapi tidak tampil di daftar koordinator.
+     */
+    public function scopeNotCancelled($query)
+    {
+        return $query->where('status', '!=', self::STATUS_CANCELLED);
+    }
+}

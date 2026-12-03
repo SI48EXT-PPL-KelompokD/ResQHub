@@ -62,6 +62,31 @@ class AuthAndDashboardTest extends TestCase
         $response->assertStatus(403);
     }
 
+    public function test_login_is_limited_after_repeated_failures(): void
+    {
+        $login = 'warga.ahmad@resqhub.id';
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->post('/login', ['login' => $login, 'password' => 'salah']);
+        }
+
+        $this->post('/login', ['login' => $login, 'password' => 'password'])->assertSessionHasErrors('login');
+        $this->assertGuest();
+
+        $this->travel(61)->seconds();
+        $this->post('/login', ['login' => $login, 'password' => 'password']);
+        $this->assertAuthenticated();
+    }
+
+    public function test_deactivated_account_is_logged_out_from_open_session(): void
+    {
+        $koordinator = User::where('role', 'koordinator')->first();
+        $koordinator->update(['is_active' => false]);
+
+        $this->actingAs($koordinator)->get('/admin/shelters')->assertRedirect(route('login'));
+        $this->assertGuest();
+    }
+
     public function test_authenticated_user_accessing_login_redirects_to_dashboard(): void
     {
         $admin = User::where('role', 'admin')->first();

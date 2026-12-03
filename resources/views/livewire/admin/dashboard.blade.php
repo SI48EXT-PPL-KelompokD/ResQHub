@@ -33,6 +33,11 @@
         </div>
     </header>
 
+    {{-- Peringatan dini aktif untuk wilayah warga --}}
+    @isset($activeWarnings)
+        <x-warning-banner :warnings="$activeWarnings" />
+    @endisset
+
     {{-- Angka utama --}}
     <dl class="grid grid-cols-2 border border-slate-200 bg-white lg:grid-cols-4">
         @foreach ($metrics as $metric)
@@ -76,7 +81,7 @@
         </section>
     @endif
 
-    <div class="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div class="min-w-0 space-y-6">
             {{-- Antrean verifikasi: admin --}}
             @isset($pendingReports)
@@ -103,7 +108,7 @@
                     <div class="{{ $panelHead }}">
                         <h2 class="{{ $panelTitle }}">Permintaan SOS terbaru</h2>
                     </div>
-                    <div class="overflow-x-auto">
+                    <div class="relative overflow-x-auto">
                         <table class="w-full min-w-[520px] text-left text-sm">
                             <thead class="border-b border-slate-200 text-[13px] text-slate-600">
                                 <tr>

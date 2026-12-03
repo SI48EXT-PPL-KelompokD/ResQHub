@@ -52,6 +52,13 @@ class EarlyWarningService
     {
         $this->authorize($admin, 'publish', $warning);
 
+        // Draf lama bisa saja hanya memakai radius sehingga tidak punya penerima notifikasi
+        if (empty($warning->target_regencies)) {
+            throw ValidationException::withMessages([
+                'target_regencies' => 'Ubah draf dan pilih minimal satu kabupaten/kota sasaran sebelum diterbitkan.',
+            ]);
+        }
+
         $warning->update(['status' => EarlyWarning::STATUS_ACTIVE]);
         ActivityLog::record($admin->id, $warning, 'peringatan_diterbitkan', ['level' => $warning->level]);
 
@@ -92,6 +99,18 @@ class EarlyWarningService
                 || in_array($regency, $warning->target_regencies, true))
             ->sortByDesc(fn (EarlyWarning $warning) => EarlyWarning::levelRank($warning->level))
             ->values();
+    }
+
+    /**
+     * AC 2: Peringatan aktif yang relevan bagi orang yang membuka halaman.
+     * Warga yang masuk hanya melihat peringatan untuk kabupaten/kotanya;
+     * pengunjung dan peran lain melihat seluruh peringatan aktif.
+     */
+    public function activeForUser(?User $user): Collection
+    {
+        $regency = $user?->isWarga() && filled($user->regency) ? $user->regency : null;
+
+        return $this->activeForPublic($regency);
     }
 
     /**
