@@ -534,6 +534,18 @@ class ShelterManagement extends Component
 
         $occupancyVal = (int) $this->newOccupancy;
 
+        // Okupansi tidak boleh lebih rendah dari jumlah jiwa pengungsi yang masih aktif di posko ini.
+        $activeMembers = (int) \App\Models\Refugee::query()
+            ->where('shelter_id', $shelter->id)
+            ->whereIn('status', ['di_posko', 'pindah'])
+            ->sum('members');
+
+        if ($occupancyVal < $activeMembers) {
+            $this->addError('newOccupancy', "Jumlah pengungsi tidak boleh kurang dari {$activeMembers} jiwa, karena masih ada pengungsi aktif tercatat di posko ini.");
+
+            return;
+        }
+
         // Aturan sinkronisasi status:
         // Jika posko tidak dalam status 'ditutup', sesuaikan status aktif/penuh secara otomatis
         $newStatus = $shelter->status;

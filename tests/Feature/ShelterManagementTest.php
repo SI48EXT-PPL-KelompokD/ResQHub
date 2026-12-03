@@ -754,6 +754,65 @@ class ShelterManagementTest extends TestCase
             ->assertDontSee('Telah masih menampung');
     }
 
+    public function test_shelter_with_movement_history_cannot_be_deleted(): void
+    {
+        $koordinator = User::where('role', 'koordinator')->first();
+        $asal = $this->makeShelter($koordinator, ['occupancy' => 0]);
+        $tujuan = $this->makeShelter($koordinator, ['occupancy' => 5]);
+
+        $refugeeId = DB::table('refugees')->insertGetId([
+            'shelter_id' => $tujuan->id,
+            'head_name' => 'Budi',
+            'checked_in_at' => now(),
+            'nik' => '3201010101010001',
+            'members' => 5,
+            'status' => 'di_posko',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('refugees')->where('id', $refugeeId)->update(['deleted_at' => now()]);
+
+        DB::table('refugee_movements')->insert([
+            'refugee_id' => $refugeeId,
+            'from_shelter_id' => $asal->id,
+            'to_shelter_id' => $tujuan->id,
+            'type' => 'pindah',
+            'created_by' => $koordinator->id,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $asal->refresh();
+        $this->assertFalse($asal->canBeDeleted());
+        $this->assertContains('memiliki riwayat perpindahan pengungsi', $asal->delete_block_reasons);
+    }
+
+    public function test_occupancy_cannot_be_lowered_below_active_refugees(): void
+    {
+        $koordinator = User::where('role', 'koordinator')->first();
+        $shelter = $this->makeShelter($koordinator, ['occupancy' => 8]);
+
+        DB::table('refugees')->insert([
+            'shelter_id' => $shelter->id,
+            'head_name' => 'Siti',
+            'checked_in_at' => now(),
+            'nik' => '3201010101010002',
+            'members' => 8,
+            'status' => 'di_posko',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        Livewire::actingAs($koordinator)
+            ->test(ShelterManagement::class)
+            ->call('openOccupancyModal', $shelter->id)
+            ->set('newOccupancy', 0)
+            ->call('updateOccupancy')
+            ->assertHasErrors(['newOccupancy']);
+
+        $this->assertEquals(8, $shelter->fresh()->occupancy);
+    }
+
     public function test_empty_table_message_distinguishes_filters_from_no_data(): void
     {
         $koordinator = User::factory()->create(['role' => 'koordinator']);
