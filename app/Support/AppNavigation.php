@@ -2,7 +2,9 @@
 
 namespace App\Support;
 
+use App\Enums\FundDonationStatus;
 use App\Models\DisasterReport;
+use App\Models\FundDonation;
 use App\Models\User;
 
 /**
@@ -34,6 +36,7 @@ class AppNavigation
     {
         $pendingUsers = User::query()->whereIn('role', ['koordinator', 'nakes'])->where('is_active', false)->count();
         $pendingReports = DisasterReport::query()->pending()->count();
+        $pendingFundDonations = FundDonation::query()->withStatus(FundDonationStatus::MenungguVerifikasi)->count();
 
         return [
             self::section('Tanggap Darurat', [
@@ -51,7 +54,7 @@ class AppNavigation
                 self::link('Katalog Barang', 'admin.items.index', 'box', ['admin.items.*']),
                 self::link('Stok Logistik', 'admin.stocks.index', 'chart', ['admin.stocks.*', 'admin.aid-needs.*']),
                 self::link('Rekening Donasi', 'admin.donation-accounts', 'card', ['admin.donation-accounts']),
-                self::soon('Donasi Dana', 'wallet'),
+                self::link('Donasi Dana', 'admin.fund-donations.index', 'wallet', ['admin.fund-donations.*'], $pendingFundDonations),
             ]),
             self::section('Sistem', [
                 self::link('Manajemen Pengguna', 'admin.users', 'user-cog', ['admin.users'], $pendingUsers),
@@ -131,7 +134,7 @@ class AppNavigation
         return [
             self::section('Donasi', [
                 self::link('Donasi Barang Saya', 'donor.goods-donations.index', 'gift', ['donor.goods-donations.*']),
-                self::soon('Donasi Dana', 'wallet'),
+                self::link('Donasi Dana', 'donor.fund-donations.index', 'wallet', ['donor.fund-donations.*']),
             ]),
             self::section('Informasi', [
                 self::link('Kebutuhan Bantuan', 'needs.public', 'box', ['needs.public']),
