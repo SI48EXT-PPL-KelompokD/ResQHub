@@ -136,6 +136,14 @@ class Shelter extends Model
     }
 
     /**
+     * Titik kumpul evakuasi yang mengarah ke posko ini.
+     */
+    public function assemblyPoints(): HasMany
+    {
+        return $this->hasMany(AssemblyPoint::class, 'shelter_id');
+    }
+
+    /**
      * Fasilitas yang tersedia di posko ini.
      */
     public function facilities(): HasMany

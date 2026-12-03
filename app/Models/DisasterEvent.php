@@ -63,4 +63,12 @@ class DisasterEvent extends Model
     {
         return $this->hasMany(EarlyWarning::class);
     }
+
+    /**
+     * Relasi ke titik kumpul evakuasi pada kejadian bencana ini.
+     */
+    public function assemblyPoints(): HasMany
+    {
+        return $this->hasMany(AssemblyPoint::class);
+    }
 }
