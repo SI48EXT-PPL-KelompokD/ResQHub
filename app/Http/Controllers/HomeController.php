@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AidNeed;
 use App\Models\DisasterEvent;
 use App\Models\Shelter;
+use App\Services\EarlyWarningService;
 use Illuminate\View\View;
 
 class HomeController extends Controller
@@ -12,7 +13,7 @@ class HomeController extends Controller
     /**
      * Beranda publik: seluruh angka berasal dari data operasional.
      */
-    public function index(): View
+    public function index(EarlyWarningService $warnings): View
     {
         $shelters = Shelter::query()->operational()->get();
 
@@ -20,6 +21,7 @@ class HomeController extends Controller
 
         return view('home', [
             'activeEvent' => DisasterEvent::query()->active()->latest('started_at')->first(),
+            'activeWarnings' => $warnings->activeForUser(auth()->user()),
             'stats' => [
                 'events' => DisasterEvent::query()->active()->count(),
                 'shelters' => $shelters->count(),

@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Enums\FundDonationStatus;
 use App\Models\DisasterReport;
+use App\Models\EarlyWarning;
 use App\Models\FundDonation;
 use App\Models\User;
 
@@ -36,13 +37,14 @@ class AppNavigation
     {
         $pendingUsers = User::query()->whereIn('role', ['koordinator', 'nakes'])->where('is_active', false)->count();
         $pendingReports = DisasterReport::query()->pending()->count();
+        $activeWarnings = EarlyWarning::query()->where('status', EarlyWarning::STATUS_ACTIVE)->count();
         $pendingFundDonations = FundDonation::query()->withStatus(FundDonationStatus::MenungguVerifikasi)->count();
 
         return [
             self::section('Tanggap Darurat', [
                 self::link('Verifikasi Laporan', 'admin.reports.verification', 'check', ['admin.reports.verification', 'admin.reports.verify'], $pendingReports),
                 self::soon('SOS Masuk', 'alert'),
-                self::soon('Peringatan Dini', 'bell'),
+                self::link('Peringatan Dini', 'admin.warnings.index', 'bell', ['admin.warnings.*'], $activeWarnings),
             ]),
             self::section('Posko dan Pengungsi', [
                 self::link('Posko', 'admin.shelters', 'building', ['admin.shelters*']),
@@ -120,7 +122,7 @@ class AppNavigation
             self::section('Darurat', [
                 self::link('Laporan Saya', 'admin.reports.index', 'document', ['admin.reports.*']),
                 self::soon('Kirim SOS', 'alert'),
-                self::soon('Peringatan Dini', 'bell'),
+                self::link('Peringatan Dini', 'warnings.public', 'bell', ['warnings.public', 'warnings.public.*']),
             ]),
             self::section('Informasi', [
                 self::link('Peta Posko', 'public.shelters', 'map', ['public.shelters']),

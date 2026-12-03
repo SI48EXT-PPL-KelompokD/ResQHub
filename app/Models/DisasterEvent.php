@@ -65,6 +65,14 @@ class DisasterEvent extends Model
     }
 
     /**
+     * Relasi ke permintaan bantuan darurat (SOS) yang terkait kejadian bencana ini.
+     */
+    public function sosRequests(): HasMany
+    {
+        return $this->hasMany(SosRequest::class);
+    }
+
+    /**
      * Relasi ke donasi dana yang ditujukan untuk kejadian bencana ini.
      */
     public function fundDonations(): HasMany

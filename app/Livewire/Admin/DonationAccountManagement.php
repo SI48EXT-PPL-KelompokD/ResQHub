@@ -24,6 +24,8 @@ class DonationAccountManagement extends Component
         'Bank Mandiri',
         'Bank Central Asia (BCA)',
         'Bank Negara Indonesia (BNI)',
+        'Bank Syariah Indonesia (BSI)',
+        'Bank BJB',
     ];
 
     protected $paginationTheme = 'tailwind';
