@@ -31,6 +31,7 @@ use App\Http\Controllers\Admin\ItemController;
 use App\Livewire\Volunteer\TaskManager;
 use App\Livewire\Admin\StockManagement;
 use App\Livewire\Admin\AidNeedForm;
+use App\Livewire\Admin\DonationReceiptManagement;
 
 // Rute Publik (Warga & Pengunjung) - PBI-04 Pencarian Posko Terdekat (Haversine)
 Route::get('/posko', ShelterSearch::class)->name('public.shelters');
@@ -128,10 +129,11 @@ Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () 
     // Modul G: Tugas relawan (PBI-20)
     Route::get('/tasks', TaskManager::class)->name('tasks');
 
-    // Modul F: Stok Logistik Posko (PBI-16)
+    // Modul F: Stok Logistik Posko (PBI-16) & Penerimaan Donasi Barang (PBI-17)
     Route::middleware(['role:admin,koordinator'])->group(function () {
         Route::get('/stocks', StockManagement::class)->name('stocks.index');
         Route::get('/aid-needs/create', AidNeedForm::class)->name('aid-needs.create');
+        Route::get('/donation-receipts', DonationReceiptManagement::class)->name('donation-receipts.index');
     });
 });
 

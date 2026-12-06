@@ -47,6 +47,11 @@ class AidNeed extends Model
         return $this->belongsTo(Item::class);
     }
 
+    public function goodsDonations(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(GoodsDonation::class);
+    }
+
     public function remainingQuantity(): int
     {
         return max($this->qty_needed - $this->qty_fulfilled, 0);
