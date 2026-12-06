@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\GoodsDonationStatus;
 use App\Livewire\Admin\DonationReceiptManagement;
 use App\Models\AidNeed;
 use App\Models\DisasterEvent;
@@ -212,7 +213,7 @@ class DonationReceiptTest extends TestCase
         ]);
 
         // Status donasi menjadi 'diterima'
-        $this->assertEquals('diterima', $this->goodsDonation->fresh()->status);
+        $this->assertEquals(GoodsDonationStatus::Diterima, $this->goodsDonation->fresh()->status);
 
         // Stok bertambah 45
         $stock = Stock::where('shelter_id', $this->shelter->id)->where('item_id', $this->item->id)->first();
@@ -271,7 +272,7 @@ class DonationReceiptTest extends TestCase
             'qty_damaged' => 2,
         ]);
 
-        $this->assertEquals('diterima', $this->goodsDonation->fresh()->status);
+        $this->assertEquals(GoodsDonationStatus::Diterima, $this->goodsDonation->fresh()->status);
     }
 
     /**
@@ -394,7 +395,7 @@ class DonationReceiptTest extends TestCase
         );
 
         $this->assertEquals(50, Stock::where('shelter_id', $this->shelter->id)->where('item_id', $this->item->id)->first()->quantity);
-        $this->assertEquals('diterima', $this->goodsDonation->fresh()->status);
+        $this->assertEquals(GoodsDonationStatus::Diterima, $this->goodsDonation->fresh()->status);
 
         // Batalkan penerimaan
         $service->cancelReceipt($receipt, 'Salah catat posko tujuan pengiriman', $this->coordinator);
@@ -406,7 +407,7 @@ class DonationReceiptTest extends TestCase
         $this->assertEquals(0, $this->aidNeed->fresh()->qty_fulfilled);
 
         // Status donasi kembali 'dijanjikan'
-        $this->assertEquals('dijanjikan', $this->goodsDonation->fresh()->status);
+        $this->assertEquals(GoodsDonationStatus::Dijanjikan, $this->goodsDonation->fresh()->status);
 
         // Receipt memiliki cancel_reason dan soft-deleted
         $this->assertSoftDeleted('donation_receipts', ['id' => $receipt->id]);
@@ -476,7 +477,7 @@ class DonationReceiptTest extends TestCase
             ->assertHasNoErrors()
             ->assertSet('showCancelModal', false);
 
-        $this->assertEquals('dijanjikan', $this->goodsDonation->fresh()->status);
+        $this->assertEquals(GoodsDonationStatus::Dijanjikan, $this->goodsDonation->fresh()->status);
         $this->assertSoftDeleted('donation_receipts', ['id' => $receipt->id]);
     }
 }
