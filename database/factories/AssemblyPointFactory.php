@@ -16,6 +16,7 @@ class AssemblyPointFactory extends Factory
         return [
             'disaster_event_id' => DisasterEvent::factory(),
             'shelter_id' => null,
+            'coordinator_id' => null,
             'name' => 'Titik Kumpul '.fake()->streetName(),
             'place_type' => fake()->randomElement(array_keys(AssemblyPoint::PLACE_TYPES)),
             'lat' => fake()->latitude(-7.1, -6.8),

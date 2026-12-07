@@ -12,6 +12,7 @@ use App\Livewire\Admin\Dashboard;
 use App\Livewire\Admin\HealthCheckManagement;
 use App\Livewire\Admin\RefugeeManagement;
 use App\Livewire\Admin\UserManagement;
+use App\Livewire\Admin\AssemblyPointManagement;
 use App\Livewire\Admin\ShelterManagement;
 use App\Livewire\Public\ShelterSearch;
 use App\Livewire\Report\CreateReport;
@@ -51,6 +52,7 @@ Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () 
     Route::get('/dashboard', Dashboard::class)->name('dashboard');
     Route::get('/users', UserManagement::class)->middleware('role:admin')->name('users');
     Route::get('/shelters', ShelterManagement::class)->middleware('role:admin,koordinator')->name('shelters');
+    Route::get('/assembly-points', AssemblyPointManagement::class)->middleware('role:koordinator')->name('assembly-points');
 
     // Modul C: Pengungsi (PBI-07)
     Route::get('/refugees', RefugeeManagement::class)->name('refugees');
