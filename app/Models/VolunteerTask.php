@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use InvalidArgumentException;
 
 class VolunteerTask extends Model
 {
@@ -31,6 +32,29 @@ class VolunteerTask extends Model
         'start_at' => 'datetime',
         'end_at' => 'datetime',
     ];
+
+    protected static function booted(): void
+    {
+        static::saving(function (VolunteerTask $task): void {
+            if ($task->status === 'dibatalkan' && trim((string) $task->cancel_reason) === '') {
+                throw new InvalidArgumentException('Alasan pembatalan tugas wajib diisi.');
+            }
+
+            if (! $task->exists || ! $task->isDirty('status')) {
+                return;
+            }
+
+            $previous = (string) $task->getOriginal('status');
+
+            if (in_array($previous, ['dibatalkan', 'selesai'], true)) {
+                throw new InvalidArgumentException('Tugas yang sudah dibatalkan atau selesai tidak dapat diaktifkan kembali.');
+            }
+
+            if ($task->status === 'dibatalkan' && $previous !== 'terbuka') {
+                throw new InvalidArgumentException('Hanya tugas yang belum berjalan yang dapat dibatalkan.');
+            }
+        });
+    }
 
     public function skill(): BelongsTo
     {

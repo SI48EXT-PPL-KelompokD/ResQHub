@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Livewire\Admin\UserManagement;
 use App\Livewire\Volunteer\ProfileManager;
 use App\Models\User;
 use App\Models\VolunteerProfile;
@@ -205,6 +206,32 @@ class VolunteerProfileTest extends TestCase
             'volunteer_task_id' => 1,
             'volunteer_profile_id' => $profileId,
             'status' => 'diterima',
+        ]);
+    }
+
+    public function test_profil_dengan_tugas_berjalan_tidak_dapat_dihapus_paksa_di_level_model(): void
+    {
+        $relawan = $this->relawanAktif();
+
+        $this->expectException(\InvalidArgumentException::class);
+
+        $relawan->volunteerProfile->delete();
+    }
+
+    public function test_admin_tidak_dapat_menghapus_pengguna_dengan_tugas_relawan_aktif(): void
+    {
+        $relawan = $this->relawanAktif();
+        $admin = User::where('email', 'admin@resqhub.id')->firstOrFail();
+
+        $this->actingAs($admin);
+
+        Livewire::test(UserManagement::class)
+            ->call('confirmDelete', $relawan->id)
+            ->call('deleteUser')
+            ->assertSet('showDeleteModal', false);
+
+        $this->assertDatabaseHas('users', [
+            'id' => $relawan->id,
         ]);
     }
 

@@ -9,6 +9,7 @@ use App\Models\VolunteerProfile;
 use App\Models\VolunteerTask;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -546,5 +547,69 @@ class VolunteerTaskTest extends TestCase
             ->assertSee('Status penawaran relawan')
             ->assertSee($this->relawan()->name)
             ->assertSee('Diterima');
+    }
+
+    public function test_tugas_dibatalkan_tidak_dapat_diterima_walau_penawaran_masih_aktif(): void
+    {
+        $relawan = $this->relawan();
+        $task = $this->tugasBaru(['quota' => 1, 'title' => 'Tugas Batal Uji']);
+
+        $assignment = $task->assignments()->create([
+            'volunteer_profile_id' => $relawan->volunteerProfile->id,
+            'status' => 'ditawarkan',
+        ]);
+
+        DB::table('volunteer_tasks')->where('id', $task->id)->update([
+            'status' => 'dibatalkan',
+            'cancel_reason' => 'Kebutuhan sudah tertangani',
+        ]);
+
+        $this->actingAs($relawan);
+
+        Livewire::test(TaskManager::class)
+            ->call('acceptOffer', $assignment->id);
+
+        $this->assertDatabaseHas('task_assignments', [
+            'id' => $assignment->id,
+            'status' => 'ditolak',
+        ]);
+        $this->assertDatabaseHas('volunteer_tasks', [
+            'id' => $task->id,
+            'status' => 'dibatalkan',
+        ]);
+        $this->assertDatabaseMissing('task_assignments', [
+            'id' => $assignment->id,
+            'status' => 'diterima',
+        ]);
+    }
+
+    public function test_pembatalan_tugas_tanpa_alasan_ditolak_di_level_model(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        $this->tugasBaru(['status' => 'dibatalkan', 'cancel_reason' => null]);
+    }
+
+    public function test_tugas_yang_sudah_dibatalkan_tidak_dapat_diaktifkan_kembali(): void
+    {
+        $task = $this->tugasBaru();
+
+        DB::table('volunteer_tasks')->where('id', $task->id)->update([
+            'status' => 'dibatalkan',
+            'cancel_reason' => 'Posko sudah ditutup',
+        ]);
+
+        $this->expectException(\InvalidArgumentException::class);
+
+        $task->fresh()->update(['status' => 'berjalan']);
+    }
+
+    public function test_tugas_berjalan_tidak_dapat_dibatalkan_di_level_model(): void
+    {
+        $task = $this->tugasBaru(['status' => 'berjalan']);
+
+        $this->expectException(\InvalidArgumentException::class);
+
+        $task->update(['status' => 'dibatalkan', 'cancel_reason' => 'Posko sudah ditutup']);
     }
 }
