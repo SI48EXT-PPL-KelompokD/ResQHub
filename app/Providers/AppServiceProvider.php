@@ -3,6 +3,8 @@
 namespace App\Providers;
 
 use App\Models\DonationAccount;
+use App\Models\AssemblyPoint;
+use App\Policies\AssemblyPointPolicy;
 use App\Policies\DonationAccountPolicy;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -47,6 +49,7 @@ class AppServiceProvider extends ServiceProvider
         });
 
         Gate::policy(DonationAccount::class, DonationAccountPolicy::class);
+        Gate::policy(AssemblyPoint::class, AssemblyPointPolicy::class);
 
         ResetPassword::toMailUsing(function (object $notifiable, string $token) {
             $url = route('password.reset', ['token' => $token, 'email' => $notifiable->getEmailForPasswordReset()]);

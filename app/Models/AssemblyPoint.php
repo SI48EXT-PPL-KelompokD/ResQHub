@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $id
  * @property int $disaster_event_id
  * @property int|null $shelter_id
+ * @property int|null $coordinator_id
  * @property string $name
  * @property string $place_type
  * @property float $lat
@@ -50,6 +51,7 @@ class AssemblyPoint extends Model
     protected $fillable = [
         'disaster_event_id',
         'shelter_id',
+        'coordinator_id',
         'name',
         'place_type',
         'lat',
@@ -82,6 +84,14 @@ class AssemblyPoint extends Model
     public function shelter(): BelongsTo
     {
         return $this->belongsTo(Shelter::class, 'shelter_id');
+    }
+
+    /**
+     * Koordinator pemilik titik kumpul.
+     */
+    public function coordinator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'coordinator_id');
     }
 
     /**
