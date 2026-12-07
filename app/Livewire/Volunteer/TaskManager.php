@@ -407,7 +407,7 @@ class TaskManager extends Component
 
     private function sendOffersToSelected(VolunteerTask $task): int
     {
-        if (empty($this->selectedProfiles)) {
+        if (empty($this->selectedProfiles) || ! in_array($task->status, ['terbuka', 'berjalan'], true)) {
             return 0;
         }
 
@@ -604,15 +604,27 @@ class TaskManager extends Component
 
         $reason = $this->cancelReason === 'lainnya'
             ? trim($this->cancelReasonOther)
-            : $this->cancelReason;
+            : trim($this->cancelReason);
+
+        if ($reason === '') {
+            $this->addError('cancelReason', 'Alasan pembatalan wajib dipilih.');
+
+            return;
+        }
 
         DB::transaction(function () use ($task, $reason) {
-            $task->update([
+            $fresh = VolunteerTask::whereKey($task->id)->first();
+
+            if (! $fresh || $fresh->status !== 'terbuka') {
+                return;
+            }
+
+            $fresh->update([
                 'status' => 'dibatalkan',
                 'cancel_reason' => $reason,
             ]);
 
-            $assignments = $task->assignments()
+            $assignments = $fresh->assignments()
                 ->with('volunteerProfile.user')
                 ->get();
 
@@ -628,7 +640,7 @@ class TaskManager extends Component
             }
 
             $assignments
-                ->each(fn (TaskAssignment $assignment) => $assignment->volunteerProfile?->user?->notify(new TaskUpdated($task)));
+                ->each(fn (TaskAssignment $assignment) => $assignment->volunteerProfile?->user?->notify(new TaskUpdated($fresh)));
         });
 
         $this->dismissCancelModal();
@@ -644,9 +656,21 @@ class TaskManager extends Component
             return;
         }
 
+        $task = $assignment->volunteerTask;
+
+        if (! $task || ! in_array($task->status, ['terbuka', 'berjalan'], true)) {
+            $assignment->update([
+                'status' => 'ditolak',
+                'reject_reason' => 'Tugas sudah tidak aktif.',
+            ]);
+
+            $this->notify('Tugas ini sudah dibatalkan atau selesai sehingga tidak dapat diterima.', 'error');
+
+            return;
+        }
+
         $assignment->update(['status' => 'diterima']);
 
-        $task = $assignment->volunteerTask;
         $accepted = $task->assignments()->whereIn('status', ['diterima', 'selesai'])->count();
 
         if ($accepted >= $task->quota) {

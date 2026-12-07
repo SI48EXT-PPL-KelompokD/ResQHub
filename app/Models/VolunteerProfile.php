@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use InvalidArgumentException;
 
 class VolunteerProfile extends Model
 {
@@ -21,6 +22,23 @@ class VolunteerProfile extends Model
         'str_number',
         'certificate_path',
     ];
+
+    protected static function booted(): void
+    {
+        static::deleting(function (VolunteerProfile $profile): void {
+            if ($profile->hasActiveTask()) {
+                throw new InvalidArgumentException('Profil tidak dapat dihapus selama masih memiliki penugasan aktif.');
+            }
+        });
+    }
+
+    public function hasActiveTask(): bool
+    {
+        return $this->assignments()
+            ->whereNotIn('status', ['ditolak'])
+            ->whereHas('volunteerTask', fn ($query) => $query->whereIn('status', ['terbuka', 'berjalan']))
+            ->exists();
+    }
 
     public function user(): BelongsTo
     {

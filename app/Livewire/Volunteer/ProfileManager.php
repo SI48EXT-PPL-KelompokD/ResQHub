@@ -263,16 +263,7 @@ class ProfileManager extends Component
     {
         $profile = $this->profile();
 
-        if (! $profile) {
-            return false;
-        }
-
-        return DB::table('task_assignments')
-            ->join('volunteer_tasks', 'volunteer_tasks.id', '=', 'task_assignments.volunteer_task_id')
-            ->where('task_assignments.volunteer_profile_id', $profile->id)
-            ->whereIn('task_assignments.status', ['ditawarkan', 'diterima'])
-            ->whereIn('volunteer_tasks.status', ['terbuka', 'berjalan'])
-            ->exists();
+        return (bool) $profile?->hasActiveTask();
     }
 
     public function activeTaskCount(): int

@@ -124,7 +124,7 @@
                                                 Detail
                                             </button>
                                         @else
-                                            @if ($mine && $mine->status === 'ditawarkan')
+                                            @if ($mine && $mine->status === 'ditawarkan' && in_array($task->status, ['terbuka', 'berjalan'], true))
                                                 <button type="button" wire:click="acceptOffer({{ $mine->id }})"
                                                         class="rounded-[4px] bg-blue-600 px-2.5 py-1 text-[10px] font-medium text-white transition hover:bg-blue-700">
                                                     Terima
