@@ -27,8 +27,8 @@ class AuthAndDashboardTest extends TestCase
     {
         $response = $this->get('/register');
         $response->assertStatus(200);
-        $response->assertSee('Registrasi Akun Baru');
-        $response->assertSee('Pilih Peran / Hak Akses Akun');
+        $response->assertSee('Daftar sebagai apa?');
+        $response->assertDontSee('Admin Pusdalops</span>', false);
     }
 
     public function test_admin_can_access_dashboard_and_user_management(): void
@@ -49,8 +49,8 @@ class AuthAndDashboardTest extends TestCase
 
         $response = $this->actingAs($relawan)->get('/admin/dashboard');
         $response->assertStatus(200);
-        $response->assertSee('Tugas Relawan');
-        $response->assertSee('SOS Masuk');
+        $response->assertSee('Tugas Saya');
+        $response->assertDontSee('Modul G');
         $response->assertDontSee('Manajemen Pengguna');
     }
 
@@ -60,5 +60,45 @@ class AuthAndDashboardTest extends TestCase
 
         $response = $this->actingAs($warga)->get('/admin/users');
         $response->assertStatus(403);
+    }
+
+    public function test_login_is_limited_after_repeated_failures(): void
+    {
+        $login = 'warga.ahmad@resqhub.id';
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->post('/login', ['login' => $login, 'password' => 'salah']);
+        }
+
+        $this->post('/login', ['login' => $login, 'password' => 'password'])->assertSessionHasErrors('login');
+        $this->assertGuest();
+
+        $this->travel(61)->seconds();
+        $this->post('/login', ['login' => $login, 'password' => 'password']);
+        $this->assertAuthenticated();
+    }
+
+    public function test_deactivated_account_is_logged_out_from_open_session(): void
+    {
+        $koordinator = User::where('role', 'koordinator')->first();
+        $koordinator->update(['is_active' => false]);
+
+        $this->actingAs($koordinator)->get('/admin/shelters')->assertRedirect(route('login'));
+        $this->assertGuest();
+    }
+
+    public function test_authenticated_user_accessing_login_redirects_to_dashboard(): void
+    {
+        $admin = User::where('role', 'admin')->first();
+        $response = $this->actingAs($admin)->get('/login');
+        $response->assertRedirect(route('admin.dashboard'));
+    }
+
+    public function test_authenticated_user_can_open_public_home_with_dashboard_link(): void
+    {
+        $admin = User::where('role', 'admin')->first();
+        $response = $this->actingAs($admin)->get('/');
+        $response->assertOk();
+        $response->assertSee('Buka Dashboard');
     }
 }
