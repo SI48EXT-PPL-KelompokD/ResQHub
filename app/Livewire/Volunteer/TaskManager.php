@@ -235,6 +235,12 @@ class TaskManager extends Component
         }
     }
 
+    public function updatedSkillId(): void
+    {
+        // Pilihan relawan lama tidak lagi relevan saat keahlian berubah.
+        $this->selectedProfiles = [];
+    }
+
     public function updatedQuota(): void
     {
         $this->quota = max(1, min(50, (int) $this->quota));
@@ -341,6 +347,7 @@ class TaskManager extends Component
 
             $profiles = VolunteerProfile::with('user')
                 ->whereIn('id', array_slice($this->selectedProfiles, 0, $validated['quota']))
+                ->whereHas('skills', fn ($query) => $query->where('skills.id', $validated['skillId']))
                 ->get();
 
             foreach ($profiles as $profile) {
@@ -449,6 +456,7 @@ class TaskManager extends Component
         $profiles = VolunteerProfile::with('user')
             ->whereIn('id', array_slice($this->selectedProfiles, 0, $remaining))
             ->whereNotIn('id', $this->assignedProfileIds())
+            ->whereHas('skills', fn ($query) => $query->where('skills.id', $this->skillId))
             ->get();
 
         $sent = 0;

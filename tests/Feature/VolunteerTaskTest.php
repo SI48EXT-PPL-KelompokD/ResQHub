@@ -358,6 +358,35 @@ class VolunteerTaskTest extends TestCase
         $this->assertCount(1, $relawan->user->notifications);
     }
 
+    public function test_ganti_keahlian_membatalkan_pilihan_relawan_lama(): void
+    {
+        $relawan = $this->relawan();
+        $profileId = $relawan->volunteerProfile->id;
+
+        $this->actingAs($this->koordinator());
+
+        Livewire::test(TaskManager::class)
+            ->call('openCreate')
+            ->set('title', 'Tugas Logistik Baru')
+            ->set('description', 'Deskripsi tugas logistik.')
+            ->set('quota', 1)
+            ->set('startAt', Carbon::now()->addDay()->format('Y-m-d\TH:i'))
+            ->set('endAt', Carbon::now()->addDay()->addHours(3)->format('Y-m-d\TH:i'))
+            ->set('lat', '-6.9961000')
+            ->set('lng', '107.6238000')
+            ->set('skillId', 1)
+            ->call('toggleProfile', $profileId)
+            ->assertSet('selectedProfiles', [$profileId])
+            ->set('skillId', 3) // Logistik & Pergudangan
+            ->assertSet('selectedProfiles', [])
+            ->call('sendOffers')
+            ->assertHasNoErrors();
+
+        $task = VolunteerTask::where('title', 'Tugas Logistik Baru')->firstOrFail();
+
+        $this->assertSame(0, $task->assignments()->count());
+    }
+
     public function test_relawan_yang_sudah_menerima_tidak_dapat_dipilih_ulang_saat_ubah(): void
     {
         $relawan = $this->relawan();
