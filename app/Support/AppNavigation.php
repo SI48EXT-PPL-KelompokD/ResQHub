@@ -94,7 +94,7 @@ class AppNavigation
                 self::soon('Rujukan Medis', 'cross'),
             ]),
             self::section('Penugasan', [
-                self::soon('Tugas Saya', 'clipboard'),
+                self::link('Tugas Saya', 'admin.tasks', 'clipboard', ['admin.tasks']),
                 self::soon('Laporan Tugas', 'document'),
             ]),
         ];

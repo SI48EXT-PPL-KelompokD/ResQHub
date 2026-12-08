@@ -89,6 +89,17 @@ class VolunteerTaskTest extends TestCase
             ->assertDontSee('Buat Tugas');
     }
 
+    public function test_nakes_dapat_membuka_halaman_tugas_saya(): void
+    {
+        $nakes = User::where('email', 'nakes.hendra@resqhub.id')->firstOrFail();
+
+        $this->actingAs($nakes)
+            ->get('/admin/tasks')
+            ->assertStatus(200)
+            ->assertSee('Tugas Saya')
+            ->assertDontSee('Buat Tugas');
+    }
+
     public function test_warga_tidak_dapat_membuka_halaman_tugas(): void
     {
         $warga = User::where('role', 'warga')->firstOrFail();
