@@ -199,6 +199,15 @@ class TaskManager extends Component
             ->first();
 
         if (! $sos) {
+            $this->sosRequestId = null;
+
+            return;
+        }
+
+        if (! in_array($sos->status, ['baru', 'ditangani'], true)) {
+            $this->sosRequestId = null;
+            $this->notify('SOS ini sudah selesai dan tidak dapat dibuatkan tugas baru.', 'error');
+
             return;
         }
 
@@ -317,6 +326,15 @@ class TaskManager extends Component
             'endAt.after' => 'Waktu selesai harus setelah waktu mulai.',
             'lat.required' => 'Lokasi tugas wajib ditentukan.',
         ]);
+
+        if ($validated['sosRequestId'] && ! DB::table('sos_requests')
+            ->where('id', $validated['sosRequestId'])
+            ->whereIn('status', ['baru', 'ditangani'])
+            ->exists()) {
+            $this->addError('sosRequestId', 'SOS ini sudah selesai dan tidak dapat dibuatkan tugas baru.');
+
+            return;
+        }
 
         $coordinator = auth()->user();
         $eventId = DB::table('disaster_events')->where('status', 'aktif')->value('id')
@@ -568,6 +586,21 @@ class TaskManager extends Component
                 ]);
 
             $task->update(['status' => 'selesai']);
+
+            // Tutup SOS terkait bila tidak ada tugas lain yang masih aktif,
+            // agar SOS selesai tidak muncul lagi di pilihan buat tugas.
+            if ($task->sos_request_id) {
+                $otherOpenTask = VolunteerTask::query()
+                    ->where('sos_request_id', $task->sos_request_id)
+                    ->whereIn('status', ['terbuka', 'berjalan'])
+                    ->exists();
+
+                if (! $otherOpenTask) {
+                    DB::table('sos_requests')
+                        ->where('id', $task->sos_request_id)
+                        ->update(['status' => 'selesai', 'updated_at' => now()]);
+                }
+            }
 
             $task->assignments()
                 ->where('status', 'selesai')

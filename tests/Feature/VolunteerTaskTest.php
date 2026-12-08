@@ -486,6 +486,36 @@ class VolunteerTaskTest extends TestCase
         $this->assertSame($before + 1, $relawan->notifications()->count());
     }
 
+    public function test_menyelesaikan_tugas_menutup_sos_terkait(): void
+    {
+        $relawan = $this->relawan();
+        $task = $this->tugasBaru([
+            'quota' => 1,
+            'status' => 'berjalan',
+            'sos_request_id' => 2,
+            'title' => 'Tugas Dari SOS',
+        ]);
+        $task->assignments()->create([
+            'volunteer_profile_id' => $relawan->volunteerProfile->id,
+            'status' => 'diterima',
+        ]);
+
+        $this->actingAs($this->koordinator());
+
+        Livewire::test(TaskManager::class)
+            ->call('completeTask', $task->id)
+            ->assertSet('notificationType', 'success');
+
+        $this->assertDatabaseHas('sos_requests', ['id' => 2, 'status' => 'selesai']);
+
+        Livewire::test(TaskManager::class)
+            ->call('openCreate')
+            ->assertDontSee('Nurul Aini')
+            ->set('sosRequestId', 2)
+            ->assertSet('sosRequestId', null)
+            ->assertSet('notificationType', 'error');
+    }
+
     public function test_tugas_tanpa_relawan_diterima_tidak_dapat_diselesaikan(): void
     {
         $task = $this->tugasBaru(['status' => 'berjalan', 'title' => 'Tugas Tanpa Relawan']);
