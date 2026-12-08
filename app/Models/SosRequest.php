@@ -155,6 +155,38 @@ class SosRequest extends Model
         };
     }
 
+    /**
+     * AC 2: urutan daftar koordinator berdasarkan urgensi lalu waktu.
+     * Baru → Ditangani → Selesai, ada kelompok rentan lebih dulu, Medis → Evakuasi → Pangan/Air,
+     * jumlah orang terbanyak, lalu yang paling lama menunggu.
+     */
+    public function scopeOrderByUrgency($query)
+    {
+        return $query
+            ->orderByRaw("CASE status WHEN 'baru' THEN 0 WHEN 'ditangani' THEN 1 WHEN 'selesai' THEN 2 ELSE 3 END")
+            ->orderByDesc('has_vulnerable')
+            ->orderByRaw("CASE help_type WHEN 'medis' THEN 0 WHEN 'evakuasi' THEN 1 ELSE 2 END")
+            ->orderByDesc('people_count')
+            ->orderBy('created_at')
+            ->orderBy('id');
+    }
+
+    /**
+     * SOS yang menjadi tanggung jawab koordinator: kejadian yang posko-nya ia kelola,
+     * SOS tanpa kejadian, atau kejadian yang belum memiliki posko (belum ada koordinator).
+     * Harus sama dengan SosRequestPolicy::coordinates().
+     */
+    public function scopeForCoordinator($query, User $coordinator)
+    {
+        $eventIds = $coordinator->managedShelters()->select('disaster_event_id');
+
+        return $query->where(function ($q) use ($eventIds) {
+            $q->whereNull('disaster_event_id')
+                ->orWhereIn('disaster_event_id', $eventIds)
+                ->orWhereNotIn('disaster_event_id', Shelter::query()->select('disaster_event_id'));
+        });
+    }
+
     public function scopeOwnedBy($query, int $userId)
     {
         return $query->where('requester_id', $userId);

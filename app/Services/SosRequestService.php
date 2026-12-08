@@ -3,11 +3,16 @@
 namespace App\Services;
 
 use App\Models\ActivityLog;
+use App\Models\DisasterEvent;
+use App\Models\Shelter;
 use App\Models\SosRequest;
 use App\Models\User;
+use App\Notifications\SosRequestCreatedNotification;
+use App\Notifications\SosStatusUpdatedNotification;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 
 class SosRequestService
@@ -36,7 +41,8 @@ class SosRequestService
     ];
 
     /**
-     * AC 1: Warga menambah SOS; tersimpan berstatus Baru.
+     * AC 1: Warga menambah SOS; tersimpan berstatus Baru, terkait otomatis ke kejadian aktif
+     * terdekat, dan koordinator kejadian tersebut menerima notifikasi.
      *
      * @param  array<string, mixed>  $data
      */
@@ -44,20 +50,28 @@ class SosRequestService
     {
         $this->authorize($requester, 'create', SosRequest::class, 'Hanya warga yang dapat mengirim permintaan bantuan darurat.');
 
-        return DB::transaction(function () use ($requester, $data) {
+        $sos = DB::transaction(function () use ($requester, $data) {
+            $fields = $this->only($data, self::CREATE_FIELDS);
+
             $sos = SosRequest::create([
-                ...$this->only($data, self::CREATE_FIELDS),
+                ...$fields,
                 'requester_id' => $requester->id,
+                'disaster_event_id' => $this->nearestActiveEventId($fields['lat'] ?? null, $fields['lng'] ?? null),
                 'status' => SosRequest::STATUS_NEW,
             ]);
 
             ActivityLog::record($requester->id, $sos, 'sos_dibuat', [
                 'status' => $sos->status,
                 'help_type' => $sos->help_type,
+                'disaster_event_id' => $sos->disaster_event_id,
             ]);
 
             return $sos;
         });
+
+        Notification::send($this->coordinatorsFor($sos), new SosRequestCreatedNotification($sos->load('disasterEvent')));
+
+        return $sos;
     }
 
     /**
@@ -103,6 +117,11 @@ class SosRequestService
                 return $sos;
             }
 
+            // Lokasi berubah: kaitkan ulang ke kejadian aktif terdekat dari titik baru.
+            if ($sos->isDirty(['lat', 'lng'])) {
+                $sos->disaster_event_id = $this->nearestActiveEventId($sos->lat, $sos->lng);
+            }
+
             $sos->save();
 
             ActivityLog::record($requester->id, $sos, 'sos_diubah', ['fields' => $changes]);
@@ -140,6 +159,102 @@ class SosRequestService
     }
 
     /**
+     * AC 2: Daftar SOS untuk koordinator pada kejadiannya, diurutkan berdasarkan urgensi dan waktu.
+     * Admin melihat seluruh SOS. SOS yang dibatalkan tidak ditampilkan (AC 4).
+     *
+     * @param  array{status?: string|null, help_type?: string|null}  $filters
+     */
+    public function listForCoordinator(User $user, array $filters = [], int $perPage = 15): LengthAwarePaginator
+    {
+        if (! $user->isKoordinator() && ! $user->isAdmin()) {
+            abort(403, 'Hanya koordinator dan admin yang dapat melihat daftar SOS.');
+        }
+
+        return SosRequest::query()
+            ->notCancelled()
+            ->when($user->isKoordinator(), fn ($q) => $q->forCoordinator($user))
+            ->when($filters['status'] ?? null, fn ($q, $status) => $q->where('status', $status))
+            ->when($filters['help_type'] ?? null, fn ($q, $type) => $q->where('help_type', $type))
+            ->with(['requester', 'disasterEvent'])
+            ->orderByUrgency()
+            ->paginate($perPage);
+    }
+
+    /**
+     * AC 3: Koordinator mengubah status menjadi Ditangani atau Selesai.
+     * Baru → Ditangani/Selesai, Ditangani → Selesai; pemohon menerima notifikasi.
+     */
+    public function updateStatus(User $coordinator, SosRequest $sos, string $status): SosRequest
+    {
+        $this->authorize($coordinator, 'updateStatus', $sos, 'Anda tidak dapat mengubah status SOS ini.');
+
+        if (! in_array($status, $sos->nextStatusesForCoordinator(), true)) {
+            throw ValidationException::withMessages([
+                'status' => 'Status SOS '.$sos->status_label.' tidak dapat diubah menjadi '
+                    .(SosRequest::statusLabels()[$status] ?? $status).'.',
+            ]);
+        }
+
+        $sos = DB::transaction(function () use ($coordinator, $sos, $status) {
+            $from = $sos->status;
+
+            $sos->update(['status' => $status]);
+
+            ActivityLog::record($coordinator->id, $sos, 'sos_status_diubah', [
+                'from' => $from,
+                'to' => $status,
+            ]);
+
+            return $sos;
+        });
+
+        $sos->requester?->notify(new SosStatusUpdatedNotification($sos));
+
+        return $sos;
+    }
+
+    /**
+     * Kejadian aktif terdekat dari titik SOS (tanpa batas radius, sesuai AC 1).
+     * Jarak dihitung di PHP (Haversine) agar sama hasilnya di SQLite dan MySQL.
+     */
+    public function nearestActiveEventId(mixed $lat, mixed $lng): ?int
+    {
+        if (! is_numeric($lat) || ! is_numeric($lng)) {
+            return null;
+        }
+
+        $nearest = DisasterEvent::query()
+            ->active()
+            ->get(['id', 'lat', 'lng'])
+            ->sortBy(fn (DisasterEvent $event) => [$this->distanceKm((float) $lat, (float) $lng, $event->lat, $event->lng), $event->id])
+            ->first();
+
+        return $nearest?->id;
+    }
+
+    /**
+     * Koordinator yang mengelola posko pada kejadian SOS. Bila SOS belum terkait kejadian
+     * atau kejadiannya belum memiliki posko, semua koordinator diberi tahu agar tidak terlewat.
+     *
+     * @return Collection<int, User>
+     */
+    public function coordinatorsFor(SosRequest $sos): Collection
+    {
+        if ($sos->disaster_event_id !== null) {
+            $coordinatorIds = Shelter::query()
+                ->where('disaster_event_id', $sos->disaster_event_id)
+                ->pluck('coordinator_id')
+                ->unique();
+
+            if ($coordinatorIds->isNotEmpty()) {
+                return User::query()->whereKey($coordinatorIds)->where('role', 'koordinator')->get()->toBase();
+            }
+        }
+
+        return User::query()->where('role', 'koordinator')->get()->toBase();
+    }
+
+    /**
      * Riwayat SOS dari activity_logs, terlama di atas.
      */
     public function history(SosRequest $sos): Collection
@@ -150,6 +265,15 @@ class SosRequestService
             ->where('subject_id', $sos->id)
             ->orderBy('id')
             ->get();
+    }
+
+    private function distanceKm(float $lat1, float $lng1, float $lat2, float $lng2): float
+    {
+        $dLat = deg2rad($lat2 - $lat1);
+        $dLng = deg2rad($lng2 - $lng1);
+        $a = sin($dLat / 2) ** 2 + cos(deg2rad($lat1)) * cos(deg2rad($lat2)) * sin($dLng / 2) ** 2;
+
+        return 6371 * 2 * atan2(sqrt($a), sqrt(1 - $a));
     }
 
     private function authorize(User $user, string $ability, mixed $target, string $message): void
