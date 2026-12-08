@@ -244,8 +244,33 @@ class TaskManager extends Component
         }
     }
 
+    /**
+     * Profil yang sudah punya penugasan pada tugas yang sedang diubah.
+     * Mereka tidak boleh dipilih ulang agar status diterima/ditawarkan tidak turun.
+     *
+     * @return list<int>
+     */
+    private function assignedProfileIds(): array
+    {
+        if (! $this->editingId) {
+            return [];
+        }
+
+        return DB::table('task_assignments')
+            ->where('volunteer_task_id', $this->editingId)
+            ->pluck('volunteer_profile_id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+    }
+
     public function toggleProfile(int $profileId): void
     {
+        if (in_array($profileId, $this->assignedProfileIds(), true)) {
+            $this->notify('Relawan ini sudah ditawari atau menerima tugas ini. Gunakan tombol Tawar Ulang pada detail tugas bila perlu.', 'error');
+
+            return;
+        }
+
         if (in_array($profileId, $this->selectedProfiles, true)) {
             $this->selectedProfiles = array_values(array_diff($this->selectedProfiles, [$profileId]));
 
@@ -423,21 +448,30 @@ class TaskManager extends Component
 
         $profiles = VolunteerProfile::with('user')
             ->whereIn('id', array_slice($this->selectedProfiles, 0, $remaining))
+            ->whereNotIn('id', $this->assignedProfileIds())
             ->get();
 
+        $sent = 0;
+
         foreach ($profiles as $profile) {
-            TaskAssignment::updateOrCreate(
-                [
-                    'volunteer_task_id' => $task->id,
-                    'volunteer_profile_id' => $profile->id,
-                ],
-                ['status' => 'ditawarkan', 'reject_reason' => null]
-            );
+            $assignment = TaskAssignment::firstOrNew([
+                'volunteer_task_id' => $task->id,
+                'volunteer_profile_id' => $profile->id,
+            ]);
+
+            // Jangan turunkan penugasan yang sudah aktif menjadi "ditawarkan".
+            if ($assignment->exists && $assignment->status !== 'ditolak') {
+                continue;
+            }
+
+            $assignment->fill(['status' => 'ditawarkan', 'reject_reason' => null])->save();
 
             $profile->user?->notify(new TaskOfferReceived($task));
+
+            $sent++;
         }
 
-        return $profiles->count();
+        return $sent;
     }
 
     public function reoffer(int $assignmentId): void
@@ -764,11 +798,15 @@ class TaskManager extends Component
         $start = $this->startAt ? Carbon::parse($this->startAt) : null;
         $end = $this->endAt ? Carbon::parse($this->endAt) : null;
 
+        $assignedProfileIds = $this->assignedProfileIds();
+
         $profiles = VolunteerProfile::with(['user', 'skills'])
             ->where('availability', 'siap')
             ->whereHas('skills', fn ($query) => $query->where('skills.id', $this->skillId))
             ->get()
-            ->filter(fn (VolunteerProfile $profile) => $profile->user && $profile->user->is_active);
+            ->filter(fn (VolunteerProfile $profile) => $profile->user
+                && $profile->user->is_active
+                && ! in_array($profile->id, $assignedProfileIds, true));
 
         $rows = [];
 

@@ -358,6 +358,35 @@ class VolunteerTaskTest extends TestCase
         $this->assertCount(1, $relawan->user->notifications);
     }
 
+    public function test_relawan_yang_sudah_menerima_tidak_dapat_dipilih_ulang_saat_ubah(): void
+    {
+        $relawan = $this->relawan();
+        $task = $this->tugasBaru([
+            'title' => 'Tugas Sudah Diterima',
+            'quota' => 2,
+        ]);
+
+        $assignment = $task->assignments()->create([
+            'volunteer_profile_id' => $relawan->volunteerProfile->id,
+            'status' => 'diterima',
+        ]);
+
+        $this->actingAs($this->koordinator());
+
+        Livewire::test(TaskManager::class)
+            ->call('openEdit', $task->id)
+            ->assertDontSee($relawan->name)
+            ->call('toggleProfile', $relawan->volunteerProfile->id)
+            ->call('saveChanges')
+            ->assertHasNoErrors();
+
+        $this->assertDatabaseHas('task_assignments', [
+            'id' => $assignment->id,
+            'status' => 'diterima',
+        ]);
+        $this->assertSame(0, $task->assignments()->where('status', 'ditawarkan')->count());
+    }
+
     public function test_tombol_buat_tugas_pada_sos_membuka_form_terisi(): void
     {
         $this->actingAs($this->koordinator())
