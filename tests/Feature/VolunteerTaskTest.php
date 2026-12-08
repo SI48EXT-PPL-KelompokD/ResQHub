@@ -387,6 +387,37 @@ class VolunteerTaskTest extends TestCase
         $this->assertSame(0, $task->assignments()->count());
     }
 
+    public function test_kolom_kuota_dikosongkan_tidak_menyebabkan_error_500(): void
+    {
+        $this->actingAs($this->koordinator());
+
+        Livewire::test(TaskManager::class)
+            ->call('openCreate')
+            ->set('title', 'Tugas Kuota Kosong')
+            ->set('description', 'Deskripsi tugas.')
+            ->set('skillId', 1)
+            ->set('startAt', Carbon::now()->addDay()->format('Y-m-d\TH:i'))
+            ->set('endAt', Carbon::now()->addDay()->addHours(3)->format('Y-m-d\TH:i'))
+            ->set('lat', '-6.9961000')
+            ->set('lng', '107.6238000')
+            ->set('quota', '')
+            ->assertSet('quota', '')
+            ->call('sendOffers')
+            ->assertHasErrors(['quota']);
+
+        $this->assertDatabaseMissing('volunteer_tasks', ['title' => 'Tugas Kuota Kosong']);
+
+        $task = $this->tugasBaru(['title' => 'Tugas Ubah Kuota']);
+
+        Livewire::test(TaskManager::class)
+            ->call('openEdit', $task->id)
+            ->set('quota', '')
+            ->call('saveChanges')
+            ->assertHasErrors(['quota']);
+
+        $this->assertDatabaseHas('volunteer_tasks', ['id' => $task->id, 'quota' => 2]);
+    }
+
     public function test_relawan_yang_sudah_menerima_tidak_dapat_dipilih_ulang_saat_ubah(): void
     {
         $relawan = $this->relawan();

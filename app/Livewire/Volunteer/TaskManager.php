@@ -35,7 +35,7 @@ class TaskManager extends Component
 
     public ?int $skillId = null;
 
-    public int $quota = 1;
+    public $quota = 1;
 
     public string $startAt = '';
 
@@ -252,6 +252,10 @@ class TaskManager extends Component
 
     public function updatedQuota(): void
     {
+        if ($this->quota === '' || $this->quota === null) {
+            return;
+        }
+
         $this->quota = max(1, min(50, (int) $this->quota));
 
         if (count($this->selectedProfiles) > $this->quota) {
@@ -292,7 +296,7 @@ class TaskManager extends Component
             return;
         }
 
-        if (count($this->selectedProfiles) >= $this->quota) {
+        if (count($this->selectedProfiles) >= max(1, (int) $this->quota)) {
             $this->notify('Jumlah relawan yang dipilih tidak boleh melebihi kuota.', 'error');
 
             return;
@@ -322,6 +326,10 @@ class TaskManager extends Component
             'title.required' => 'Judul tugas wajib diisi.',
             'description.required' => 'Deskripsi tugas wajib diisi.',
             'skillId.required' => 'Keahlian yang dibutuhkan wajib dipilih.',
+            'quota.required' => 'Kuota relawan wajib diisi.',
+            'quota.integer' => 'Kuota relawan harus berupa angka.',
+            'quota.min' => 'Kuota relawan minimal 1 orang.',
+            'quota.max' => 'Kuota relawan maksimal 50 orang.',
             'startAt.required' => 'Waktu mulai wajib diisi.',
             'endAt.after' => 'Waktu selesai harus setelah waktu mulai.',
             'lat.required' => 'Lokasi tugas wajib ditentukan.',
@@ -356,7 +364,7 @@ class TaskManager extends Component
                 'description' => $validated['description'],
                 'lat' => $validated['lat'],
                 'lng' => $validated['lng'],
-                'quota' => $validated['quota'],
+                'quota' => (int) $validated['quota'],
                 'start_at' => $validated['startAt'],
                 'end_at' => $validated['endAt'],
                 'status' => 'terbuka',
@@ -424,6 +432,10 @@ class TaskManager extends Component
             'title.required' => 'Judul tugas wajib diisi.',
             'description.required' => 'Deskripsi tugas wajib diisi.',
             'skillId.required' => 'Keahlian yang dibutuhkan wajib dipilih.',
+            'quota.required' => 'Kuota relawan wajib diisi.',
+            'quota.integer' => 'Kuota relawan harus berupa angka.',
+            'quota.min' => 'Kuota relawan minimal 1 orang.',
+            'quota.max' => 'Kuota relawan maksimal 50 orang.',
             'endAt.after' => 'Waktu selesai harus setelah waktu mulai.',
             'lat.required' => 'Lokasi tugas wajib ditentukan.',
         ]);
@@ -435,7 +447,7 @@ class TaskManager extends Component
             'description' => $validated['description'],
             'lat' => $validated['lat'],
             'lng' => $validated['lng'],
-            'quota' => $validated['quota'],
+            'quota' => (int) $validated['quota'],
             'start_at' => $validated['startAt'],
             'end_at' => $validated['endAt'],
         ]);
