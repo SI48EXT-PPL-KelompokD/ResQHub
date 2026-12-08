@@ -3,6 +3,7 @@
 namespace App\Livewire\Volunteer;
 
 use App\Models\Skill;
+use App\Models\User;
 use App\Models\VolunteerProfile;
 use App\Support\RegencyCoordinates;
 use Illuminate\Support\Facades\DB;
@@ -69,9 +70,17 @@ class ProfileManager extends Component
 
     public string $notificationType = 'success';
 
+    private function currentUser(): User
+    {
+        /** @var User $user */
+        $user = auth()->user();
+
+        return $user;
+    }
+
     public function mount(): void
     {
-        if (! auth()->user()?->canManageVolunteerProfile()) {
+        if (! $this->currentUser()->canManageVolunteerProfile()) {
             abort(403, 'Akses Ditolak: Profil keahlian hanya untuk relawan, nakes, dan koordinator.');
         }
 
@@ -97,12 +106,12 @@ class ProfileManager extends Component
 
     public function profile(): ?VolunteerProfile
     {
-        return auth()->user()->volunteerProfile()->with('skills')->first();
+        return $this->currentUser()->volunteerProfile()->with('skills')->first();
     }
 
     public function fillFromProfile(): void
     {
-        $user = auth()->user();
+        $user = $this->currentUser();
         $profile = $this->profile();
 
         $this->regency = $user->regency ?? '';
@@ -178,7 +187,7 @@ class ProfileManager extends Component
             'certificate.max' => 'Ukuran sertifikat maksimal 5 MB.',
         ]);
 
-        $user = auth()->user();
+        $user = $this->currentUser();
         $user->update(['regency' => $this->regency]);
 
         $profile = VolunteerProfile::withTrashed()->firstOrNew(['user_id' => $user->id]);

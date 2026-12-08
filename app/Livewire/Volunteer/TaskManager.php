@@ -4,6 +4,7 @@ namespace App\Livewire\Volunteer;
 
 use App\Models\Skill;
 use App\Models\TaskAssignment;
+use App\Models\User;
 use App\Models\VolunteerProfile;
 use App\Models\VolunteerTask;
 use App\Notifications\TaskOfferReceived;
@@ -72,9 +73,17 @@ class TaskManager extends Component
 
     public string $notificationType = 'success';
 
+    private function currentUser(): User
+    {
+        /** @var User $user */
+        $user = auth()->user();
+
+        return $user;
+    }
+
     public function mount(): void
     {
-        if (! auth()->user()?->canAccessModule('modul_g')) {
+        if (! $this->currentUser()->canAccessModule('modul_g')) {
             abort(403, 'Akses Ditolak: halaman tugas hanya untuk koordinator, admin, dan relawan.');
         }
 
@@ -95,7 +104,9 @@ class TaskManager extends Component
 
     public function isCoordinator(): bool
     {
-        return auth()->user()?->isKoordinator() || auth()->user()?->isAdmin();
+        $user = $this->currentUser();
+
+        return $user->isKoordinator() || $user->isAdmin();
     }
 
     public function setFilter(string $status): void
@@ -344,7 +355,7 @@ class TaskManager extends Component
             return;
         }
 
-        $coordinator = auth()->user();
+        $coordinator = $this->currentUser();
         $eventId = DB::table('disaster_events')->where('status', 'aktif')->value('id')
             ?? DB::table('disaster_events')->value('id');
 
@@ -782,7 +793,7 @@ class TaskManager extends Component
 
     private function ownAssignment(int $assignmentId): ?TaskAssignment
     {
-        $profileId = auth()->user()?->volunteerProfile?->id;
+        $profileId = $this->currentUser()->volunteerProfile?->id;
 
         if (! $profileId) {
             return null;
@@ -811,7 +822,7 @@ class TaskManager extends Component
         }
 
         if (! $this->isCoordinator()) {
-            $profileId = auth()->user()?->volunteerProfile?->id;
+            $profileId = $this->currentUser()->volunteerProfile?->id;
             $query->whereExists(function ($sub) use ($profileId) {
                 $sub->selectRaw('1')
                     ->from('task_assignments')
@@ -927,7 +938,7 @@ class TaskManager extends Component
 
     public function myOfferStatus(int $taskId): ?string
     {
-        $profileId = auth()->user()?->volunteerProfile?->id;
+        $profileId = $this->currentUser()->volunteerProfile?->id;
 
         if (! $profileId) {
             return null;
@@ -969,7 +980,7 @@ class TaskManager extends Component
     public function render()
     {
         $detailTask = $this->detailId ? VolunteerTask::find($this->detailId) : null;
-        $profileId = auth()->user()?->volunteerProfile?->id;
+        $profileId = $this->currentUser()->volunteerProfile?->id;
 
         $myAssignments = $profileId
             ? DB::table('task_assignments')
