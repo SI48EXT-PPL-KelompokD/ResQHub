@@ -191,6 +191,45 @@ class VolunteerTaskTest extends TestCase
             ->assertSeeInOrder([$dekat->user->name, $jauh->user->name]);
     }
 
+    public function test_rekomendasi_memakai_koordinat_wilayah_bila_profil_kosong(): void
+    {
+        $dekat = User::factory()->create([
+            'name' => 'Relawan Pusat Kota',
+            'role' => 'relawan',
+            'regency' => 'Kota Bandung',
+        ])->volunteerProfile()->create([
+            'radius_km' => 20,
+            'availability' => 'siap',
+        ]);
+        $dekat->skills()->attach(1);
+
+        $jauh = User::factory()->create([
+            'name' => 'Relawan Luar Kota',
+            'role' => 'relawan',
+            'regency' => 'Kabupaten Garut',
+        ])->volunteerProfile()->create([
+            'radius_km' => 20,
+            'availability' => 'siap',
+        ]);
+        $jauh->skills()->attach(1);
+
+        // Simulasikan profil lama yang dibuat sebelum koordinat wilayah disimpan.
+        DB::table('volunteer_profiles')
+            ->whereIn('id', [$dekat->id, $jauh->id])
+            ->update(['domicile_lat' => null, 'domicile_lng' => null]);
+
+        $this->actingAs($this->koordinator());
+
+        Livewire::test(TaskManager::class)
+            ->call('openCreate')
+            ->set('skillId', 1)
+            ->set('startAt', Carbon::now()->addDay()->format('Y-m-d\TH:i'))
+            ->set('endAt', Carbon::now()->addDay()->addHours(3)->format('Y-m-d\TH:i'))
+            ->set('lat', '-6.9175')
+            ->set('lng', '107.6191')
+            ->assertSeeInOrder(['Relawan Pusat Kota', 'Relawan Luar Kota']);
+    }
+
     public function test_relawan_dengan_jadwal_bentrok_tidak_direkomendasikan(): void
     {
         $bentrok = $this->relawanBaru('Relawan Jadwal Bentrok', -6.9900, 107.6200, 1);

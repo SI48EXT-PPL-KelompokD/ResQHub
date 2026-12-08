@@ -4,6 +4,7 @@ namespace App\Livewire\Volunteer;
 
 use App\Models\Skill;
 use App\Models\VolunteerProfile;
+use App\Support\RegencyCoordinates;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
@@ -200,6 +201,14 @@ class ProfileManager extends Component
         $profile->radius_km = (int) $this->radius_km;
         $profile->availability = $this->availability;
         $profile->str_number = $this->hasMedicalSkill() ? $this->str_number : null;
+
+        // Perbarui titik domisili mengikuti wilayah yang dipilih agar
+        // rekomendasi tugas dapat diurutkan berdasarkan jarak.
+        if ($center = RegencyCoordinates::for($this->regency)) {
+            $profile->domicile_lat = $center['lat'];
+            $profile->domicile_lng = $center['lng'];
+        }
+
         $profile->save();
 
         $profile->skills()->sync(array_map('intval', $this->selectedSkills));

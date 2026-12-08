@@ -7,6 +7,7 @@ use App\Livewire\Volunteer\ProfileManager;
 use App\Models\User;
 use App\Models\VolunteerProfile;
 use App\Models\VolunteerTask;
+use App\Support\RegencyCoordinates;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -169,6 +170,30 @@ class VolunteerProfileTest extends TestCase
 
         $profile = $user->fresh()->volunteerProfile;
         $this->assertEqualsCanonicalizing([1, 2], $profile->skills()->pluck('skills.id')->all());
+
+        $center = RegencyCoordinates::for('Kota Bandung');
+        $this->assertEqualsWithDelta($center['lat'], (float) $profile->domicile_lat, 0.0001);
+        $this->assertEqualsWithDelta($center['lng'], (float) $profile->domicile_lng, 0.0001);
+    }
+
+    public function test_ubah_wilayah_memperbarui_koordinat_domisili(): void
+    {
+        $relawan = $this->relawanAktif();
+
+        $this->actingAs($relawan);
+
+        Livewire::test(ProfileManager::class)
+            ->call('openProfile')
+            ->call('edit')
+            ->set('regency', 'Kabupaten Garut')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $center = RegencyCoordinates::for('Kabupaten Garut');
+        $profile = $relawan->fresh()->volunteerProfile;
+
+        $this->assertEqualsWithDelta($center['lat'], (float) $profile->domicile_lat, 0.0001);
+        $this->assertEqualsWithDelta($center['lng'], (float) $profile->domicile_lng, 0.0001);
     }
 
     public function test_keahlian_medis_wajib_mengisi_nomor_str(): void

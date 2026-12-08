@@ -798,8 +798,8 @@ class TaskManager extends Component
                 'profile_id' => $profile->id,
                 'name' => $profile->user->name,
                 'distance' => $this->distanceKm(
-                    $profile->domicile_lat !== null ? (float) $profile->domicile_lat : null,
-                    $profile->domicile_lng !== null ? (float) $profile->domicile_lng : null,
+                    $profile->resolvedLatitude(),
+                    $profile->resolvedLongitude(),
                     is_numeric($this->lat) ? (float) $this->lat : null,
                     is_numeric($this->lng) ? (float) $this->lng : null,
                 ),
