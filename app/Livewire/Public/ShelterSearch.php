@@ -172,16 +172,16 @@ class ShelterSearch extends Component
 
         $shelters = $query->get();
 
-        // Data statistik agregat untuk widget KPI informasi publik
-        $allOperational = Shelter::operational()->get();
-        $stats = [
-            'total_shelters' => $allOperational->count(),
-            'total_capacity' => $allOperational->sum('capacity'),
-            'total_occupancy' => $allOperational->sum('occupancy'),
-            'total_available' => $allOperational->filter(fn ($s) => $s->capacity_status === 'tersedia')->count(),
-            'total_nearly_full' => $allOperational->filter(fn ($s) => $s->capacity_status === 'hampir_penuh')->count(),
-            'total_full' => $allOperational->filter(fn ($s) => $s->capacity_status === 'penuh')->count(),
-        ];
+        $stats = (array) Shelter::query()->operational()->toBase()
+            ->selectRaw(<<<'SQL'
+                COUNT(*) AS total_shelters,
+                COALESCE(SUM(capacity), 0) AS total_capacity,
+                COALESCE(SUM(occupancy), 0) AS total_occupancy,
+                COUNT(CASE WHEN status <> 'penuh' AND occupancy * 5 < capacity * 4 THEN 1 END) AS total_available,
+                COUNT(CASE WHEN status <> 'penuh' AND occupancy * 5 >= capacity * 4 AND occupancy < capacity THEN 1 END) AS total_nearly_full,
+                COUNT(CASE WHEN status = 'penuh' OR occupancy >= capacity THEN 1 END) AS total_full
+                SQL)
+            ->first();
 
         // Format data marker untuk peta Leaflet
         $mapMarkers = $shelters->map(function ($s) {

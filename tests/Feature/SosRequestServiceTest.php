@@ -98,7 +98,7 @@ class SosRequestServiceTest extends TestCase
 
     public function test_ubah_hanya_jumlah_orang_keterangan_dan_lokasi(): void
     {
-        $sos = SosRequest::factory()->create(['help_type' => SosRequest::HELP_FOOD]);
+        $sos = SosRequest::factory()->create(['help_type' => SosRequest::HELP_FOOD, 'people_count' => 2]);
 
         $this->service->update($sos->requester, $sos, [
             'people_count' => 7,

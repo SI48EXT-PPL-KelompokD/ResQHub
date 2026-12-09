@@ -196,7 +196,7 @@ class SosRequestService
 
     /**
      * Kejadian aktif terdekat dari titik SOS (tanpa batas radius, sesuai AC 1).
-     * Jarak dihitung di PHP (Haversine) agar sama hasilnya di SQLite dan MySQL.
+     * Urutan jarak Haversine sama dengan urutan kuadrat sinus setengah sudut pusatnya.
      */
     public function nearestActiveEventId(mixed $lat, mixed $lng): ?int
     {
@@ -204,13 +204,17 @@ class SosRequestService
             return null;
         }
 
-        $nearest = DisasterEvent::query()
-            ->active()
-            ->get(['id', 'lat', 'lng'])
-            ->sortBy(fn (DisasterEvent $event) => [$this->distanceKm((float) $lat, (float) $lng, $event->lat, $event->lng), $event->id])
-            ->first();
+        $halfLatitude = 'sin(radians(lat - ?) / 2)';
+        $halfLongitude = 'sin(radians(lng - ?) / 2)';
 
-        return $nearest?->id;
+        return DisasterEvent::query()
+            ->active()
+            ->orderByRaw(
+                "$halfLatitude * $halfLatitude + ? * cos(radians(lat)) * $halfLongitude * $halfLongitude",
+                [$lat, $lat, cos(deg2rad((float) $lat)), $lng, $lng]
+            )
+            ->orderBy('id')
+            ->value('id');
     }
 
     /**
@@ -246,15 +250,6 @@ class SosRequestService
             ->where('subject_id', $sos->id)
             ->orderBy('id')
             ->get();
-    }
-
-    private function distanceKm(float $lat1, float $lng1, float $lat2, float $lng2): float
-    {
-        $dLat = deg2rad($lat2 - $lat1);
-        $dLng = deg2rad($lng2 - $lng1);
-        $a = sin($dLat / 2) ** 2 + cos(deg2rad($lat1)) * cos(deg2rad($lat2)) * sin($dLng / 2) ** 2;
-
-        return 6371 * 2 * atan2(sqrt($a), sqrt(1 - $a));
     }
 
     private function authorize(User $user, string $ability, mixed $target, string $message): void

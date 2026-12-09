@@ -76,6 +76,16 @@ class SosCoordinatorFollowUpTest extends TestCase
         $this->assertSame($near->id, $sos->disaster_event_id);
     }
 
+    public function test_jarak_di_bawah_satu_meter_dan_kejadian_di_titik_yang_sama(): void
+    {
+        DisasterEvent::factory()->create(['lat' => 0, 'lng' => 0.0000003]);
+        $nearest = DisasterEvent::factory()->create(['lat' => 0, 'lng' => 0.0000001]);
+        DisasterEvent::factory()->create(['lat' => 0, 'lng' => 0.0000001]);
+        DisasterEvent::factory()->create(['lat' => 0, 'lng' => 0, 'status' => 'selesai']);
+
+        $this->assertSame($nearest->id, $this->service->nearestActiveEventId(0, 0));
+    }
+
     public function test_sos_tanpa_kejadian_aktif_tidak_terkait(): void
     {
         DisasterEvent::factory()->create(['status' => 'pemulihan']);
