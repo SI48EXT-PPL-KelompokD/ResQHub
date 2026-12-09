@@ -65,6 +65,14 @@ class DisasterEvent extends Model
     }
 
     /**
+     * Relasi ke titik kumpul evakuasi pada kejadian bencana ini.
+     */
+    public function assemblyPoints(): HasMany
+    {
+        return $this->hasMany(AssemblyPoint::class);
+    }
+
+    /**
      * Relasi ke permintaan bantuan darurat (SOS) yang terkait kejadian bencana ini.
      */
     public function sosRequests(): HasMany
