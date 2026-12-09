@@ -41,10 +41,17 @@
                     </p>
 
                     <div class="flex items-center gap-1">
-                        @foreach (['semua' => 'Semua', 'terbuka' => 'Terbuka', 'berjalan' => 'Berjalan', 'selesai' => 'Selesai'] as $key => $label)
-                            <button type="button" wire:click="setFilter('{{ $key }}')"
-                                    class="rounded-[4px] px-2 py-0.5 text-[10px] font-medium transition {{ $statusFilter === $key ? 'bg-blue-50 text-blue-700 ring-1 ring-blue-200' : 'text-slate-400 hover:bg-slate-50 hover:text-slate-600' }}">
-                                {{ $label }} {{ $counts[$key] ?? 0 }}
+                        @php
+                            $filterTabs = $this->isCoordinator()
+                                ? ['semua' => 'Semua', 'terbuka' => 'Terbuka', 'berjalan' => 'Berjalan', 'selesai' => 'Selesai']
+                                : ['semua' => 'Semua', 'ditawarkan' => 'Ditawarkan', 'berjalan' => 'Berjalan', 'selesai' => 'Selesai'];
+                            $filterCounts = $this->isCoordinator() ? $counts : $myCounts;
+                            $activeFilter = $this->isCoordinator() ? $statusFilter : $myStatusFilter;
+                        @endphp
+                        @foreach ($filterTabs as $key => $label)
+                            <button type="button" wire:click="{{ $this->isCoordinator() ? "setFilter('{$key}')" : "setMyFilter('{$key}')" }}"
+                                    class="rounded-[4px] px-2 py-0.5 text-[10px] font-medium transition {{ $activeFilter === $key ? 'bg-blue-50 text-blue-700 ring-1 ring-blue-200' : 'text-slate-400 hover:bg-slate-50 hover:text-slate-600' }}">
+                                {{ $label }} {{ $filterCounts[$key] ?? 0 }}
                             </button>
                         @endforeach
                     </div>
@@ -351,13 +358,25 @@
                 @elseif ($detailId)
                     <div class="overflow-hidden rounded-[6px] border border-slate-200 bg-white">
                         <div class="border-b border-slate-100 px-4 py-3">
-                            <p class="text-sm font-semibold text-slate-900">Detail tugas</p>
+                            <p class="text-sm font-semibold text-slate-900">{{ $this->isCoordinator() ? 'Detail tugas' : 'Tugas saya' }}</p>
                         </div>
 
                         @if ($detailTask)
                             <div class="space-y-3 px-4 py-3.5">
                                 <div>
                                     <p class="text-[11px] font-semibold text-slate-900">{{ $detailTask->title }}</p>
+                                    @if (! $this->isCoordinator() && $myAssignment)
+                                        @php
+                                            $myMap = [
+                                                'ditawarkan' => ['Ditawarkan', 'bg-amber-100 text-amber-700'],
+                                                'diterima' => ['Berjalan', 'bg-blue-100 text-blue-700'],
+                                                'selesai' => ['Selesai', 'bg-emerald-100 text-emerald-700'],
+                                                'ditolak' => ['Ditolak', 'bg-rose-100 text-rose-700'],
+                                            ];
+                                            [$myLabel, $myClass] = $myMap[$myAssignment->status] ?? [ucfirst($myAssignment->status), 'bg-slate-100 text-slate-600'];
+                                        @endphp
+                                        <span class="mt-1 inline-flex items-center rounded-[3px] px-1.5 py-0.5 text-[10px] font-medium {{ $myClass }}">{{ $myLabel }}</span>
+                                    @endif
                                     <p class="mt-1 text-[10px] leading-relaxed text-slate-500">{{ $detailTask->description }}</p>
                                 </div>
 
@@ -382,6 +401,10 @@
                                     <div class="flex justify-between gap-3">
                                         <dt class="text-slate-400">Lokasi</dt>
                                         <dd class="text-right font-medium text-slate-700">{{ $detailTask->lat }}, {{ $detailTask->lng }}</dd>
+                                    </div>
+                                    <div class="flex justify-between gap-3">
+                                        <dt class="text-slate-400">Koordinator</dt>
+                                        <dd class="text-right font-medium text-slate-700">{{ $detailTask->creator?->name ?? '-' }}</dd>
                                     </div>
                                 </dl>
 
@@ -420,6 +443,94 @@
                                     @endif
                                 </div>
 
+                                <div class="border-t border-slate-100 pt-3">
+                                    <p class="text-xs font-semibold text-slate-900">Laporan pelaksanaan</p>
+
+                                    @if ($taskReports->isEmpty())
+                                        <p class="mt-2 rounded-[4px] border border-dashed border-slate-200 px-3 py-4 text-center text-[10px] text-slate-400">
+                                            {{ $this->isCoordinator() ? 'Belum ada laporan dari relawan untuk tugas ini.' : 'Belum ada laporan. Kirim check-in saat tiba di lokasi.' }}
+                                        </p>
+                                    @else
+                                        <div class="mt-2 space-y-2">
+                                            @foreach ($taskReports as $report)
+                                                @php
+                                                    $distance = $report->type === 'checkin' ? $report->distanceFromTaskMeters() : null;
+                                                    $distanceLabel = $distance === null
+                                                        ? null
+                                                        : ($distance >= 1000
+                                                            ? number_format($distance / 1000, 1, ',', '.').' km'
+                                                            : number_format($distance, 0, ',', '.').' m');
+                                                @endphp
+
+                                                <div class="rounded-[5px] border border-slate-200 bg-white p-3">
+                                                    <div class="flex items-start justify-between gap-2">
+                                                        <p class="text-[11px] font-semibold text-slate-800">
+                                                            {{ $report->typeLabel() }} &middot; {{ $report->created_at?->format('H.i') }}
+                                                        </p>
+                                                        @if ($report->isConfirmed())
+                                                            <span class="shrink-0 rounded-[3px] bg-emerald-100 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700">Dikonfirmasi</span>
+                                                        @else
+                                                            <span class="shrink-0 rounded-[3px] bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-700">Belum dikonfirmasi</span>
+                                                        @endif
+                                                    </div>
+
+                                                    @if ($this->isCoordinator())
+                                                        <p class="mt-0.5 text-[10px] text-slate-400">
+                                                            {{ $report->assignment?->volunteerProfile?->user?->name ?? 'Relawan' }}
+                                                        </p>
+                                                    @endif
+
+                                                    @if ($distanceLabel !== null)
+                                                        <p class="mt-1 text-[10px] {{ $distance > 1000 ? 'font-medium text-amber-600' : 'text-slate-500' }}">
+                                                            GPS {{ number_format((float) $report->lat, 3, ',', '.') }}, {{ number_format((float) $report->lng, 3, ',', '.') }}
+                                                            &middot; {{ $distanceLabel }} dari lokasi tugas
+                                                            @if ($distance > 1000)
+                                                                &middot; &gt;1 km, mohon konfirmasi ke koordinator
+                                                            @endif
+                                                        </p>
+                                                    @endif
+
+                                                    @if ($report->note)
+                                                        <p class="mt-1 text-[11px] leading-relaxed text-slate-600">{{ $report->note }}</p>
+                                                    @endif
+
+                                                    <p class="mt-1 text-[10px] text-slate-400">{{ $report->photo_path ? '1 foto' : 'Tanpa foto' }}</p>
+
+                                                    <div class="mt-2 flex flex-wrap gap-1.5">
+                                                        @if ($this->isCoordinator())
+                                                            @if (! $report->isConfirmed())
+                                                                <button type="button" wire:click="confirmReport({{ $report->id }})"
+                                                                        class="rounded-[4px] bg-emerald-600 px-2.5 py-1 text-[10px] font-medium text-white transition hover:bg-emerald-700">
+                                                                    Konfirmasi
+                                                                </button>
+                                                            @endif
+                                                        @elseif (! $report->isConfirmed())
+                                                            <button type="button" wire:click="editReport({{ $report->id }})"
+                                                                    class="rounded-[4px] border border-slate-300 bg-white px-2.5 py-1 text-[10px] font-medium text-slate-700 transition hover:bg-slate-50">
+                                                                Ubah
+                                                            </button>
+                                                            <button type="button" wire:click="deleteReport({{ $report->id }})"
+                                                                    wire:confirm="Hapus laporan ini?"
+                                                                    class="rounded-[4px] bg-rose-600 px-2.5 py-1 text-[10px] font-medium text-white transition hover:bg-rose-700">
+                                                                Hapus
+                                                            </button>
+                                                        @endif
+                                                    </div>
+                                                </div>
+                                            @endforeach
+                                        </div>
+                                    @endif
+
+                                    @unless ($this->isCoordinator())
+                                        @if ($myAssignment && $myAssignment->status === 'diterima' && in_array($detailTask->status, ['terbuka', 'berjalan'], true))
+                                            <button type="button" wire:click="openReportModal({{ $detailTask->id }}, 'progres')"
+                                                    class="mt-3 w-full rounded-[4px] bg-blue-600 py-2.5 text-[11px] font-semibold text-white transition hover:bg-blue-700">
+                                                Tambah Laporan
+                                            </button>
+                                        @endif
+                                    @endunless
+                                </div>
+
                                 @if ($this->isCoordinator() && in_array($detailTask->status, ['terbuka', 'berjalan'], true))
                                     <button type="button" wire:click="completeTask({{ $detailTask->id }})"
                                             wire:confirm="Tandai tugas ini selesai? Relawan yang ditugaskan akan menerima notifikasi."
@@ -452,6 +563,143 @@
             </div>
         </div>
     </div>
+
+    {{-- Modal tambah/ubah laporan pelaksanaan --}}
+    @if ($showReportModal)
+        <div class="fixed inset-0 z-[70] flex items-center justify-center p-4" role="dialog" aria-modal="true">
+            <div class="absolute inset-0 bg-slate-900/50" wire:click="closeReportModal"></div>
+            <div class="relative max-h-[90vh] w-full max-w-md overflow-y-auto rounded-[6px] bg-white p-5 shadow-lg">
+                <h3 class="text-sm font-semibold text-slate-900">{{ $editingReportId ? 'Ubah laporan' : 'Tambah laporan' }}</h3>
+                <p class="mt-1 text-[10px] text-slate-400">Koordinator akan menerima notifikasi setiap laporan baru.</p>
+
+                <form wire:submit="{{ $editingReportId ? 'updateReport' : 'saveReport' }}" class="mt-4 space-y-3">
+                    <div>
+                        <label class="mb-1 block text-[11px] font-semibold text-slate-700">Jenis laporan</label>
+                        <select wire:model.live="reportType"
+                                class="w-full rounded-[4px] border border-slate-300 bg-white px-2.5 py-2 text-[11px] text-slate-800 focus:border-blue-500 focus:outline-none">
+                            @foreach (\App\Livewire\Volunteer\TaskManager::REPORT_TYPES as $value => $label)
+                                <option value="{{ $value }}">{{ $label }}</option>
+                            @endforeach
+                        </select>
+                        @error('reportType')<p class="mt-1 text-[10px] text-rose-500">{{ $message }}</p>@enderror
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="mb-1 block text-[11px] font-semibold text-slate-700">Latitude</label>
+                            <input type="text" wire:model.live.debounce.500ms="reportLat" placeholder="-6.9961000"
+                                   class="w-full rounded-[4px] border border-slate-300 px-2.5 py-1.5 text-[11px] text-slate-800 focus:border-blue-500 focus:outline-none">
+                            @error('reportLat')<p class="mt-1 text-[10px] text-rose-500">{{ $message }}</p>@enderror
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-[11px] font-semibold text-slate-700">Longitude</label>
+                            <input type="text" wire:model.live.debounce.500ms="reportLng" placeholder="107.6238000"
+                                   class="w-full rounded-[4px] border border-slate-300 px-2.5 py-1.5 text-[11px] text-slate-800 focus:border-blue-500 focus:outline-none">
+                            @error('reportLng')<p class="mt-1 text-[10px] text-rose-500">{{ $message }}</p>@enderror
+                        </div>
+                    </div>
+
+                    <button type="button"
+                            x-data
+                            @click="if (navigator.geolocation) { navigator.geolocation.getCurrentPosition((position) => { $wire.set('reportLat', position.coords.latitude.toFixed(7)); $wire.set('reportLng', position.coords.longitude.toFixed(7)); }); }"
+                            class="w-full rounded-[4px] border border-slate-300 bg-white py-1.5 text-[10px] font-medium text-slate-700 transition hover:bg-slate-50">
+                        Gunakan lokasi GPS saat ini
+                    </button>
+
+                    @if ($reportType === 'checkin' && $reportDistance !== null)
+                        <p class="rounded-[4px] px-2.5 py-1.5 text-[10px] {{ $reportDistance > 1000 ? 'bg-amber-50 text-amber-700' : 'bg-slate-50 text-slate-500' }}">
+                            Jarak dari titik tugas:
+                            <span class="font-semibold">
+                                {{ $reportDistance >= 1000 ? number_format($reportDistance / 1000, 1, ',', '.').' km' : number_format($reportDistance, 0, ',', '.').' m' }}
+                            </span>
+                            @if ($reportDistance > 1000)
+                                &middot; peringatan: lebih dari 1 km dari lokasi tugas.
+                            @endif
+                        </p>
+                    @endif
+
+                    <div>
+                        <label class="mb-1 block text-[11px] font-semibold text-slate-700">
+                            Catatan
+                            @if (in_array($reportType, ['progres', 'selesai'], true))
+                                <span class="font-normal text-slate-400">(wajib)</span>
+                            @endif
+                        </label>
+                        <textarea wire:model="reportNote" rows="3" maxlength="1000"
+                                  placeholder="{{ $reportType === 'checkin' ? 'Kondisi awal di lokasi tugas' : 'Tulis perkembangan atau hasil tugas' }}"
+                                  class="w-full resize-none rounded-[4px] border border-slate-300 px-2.5 py-1.5 text-[11px] leading-relaxed text-slate-800 focus:border-blue-500 focus:outline-none"></textarea>
+                        @error('reportNote')<p class="mt-1 text-[10px] text-rose-500">{{ $message }}</p>@enderror
+                    </div>
+
+                    <div>
+                        <label class="mb-1 block text-[11px] font-semibold text-slate-700">Foto</label>
+                        <input type="file" wire:model="reportPhoto" accept="image/*"
+                               class="w-full rounded-[4px] border border-slate-300 px-2.5 py-1.5 text-[10px] text-slate-700 file:mr-2 file:rounded-[3px] file:border-0 file:bg-slate-100 file:px-2 file:py-1 file:text-[10px] file:font-medium file:text-slate-700">
+                        <div wire:loading wire:target="reportPhoto" class="mt-1 text-[10px] text-slate-400">Mengunggah foto...</div>
+                        @error('reportPhoto')<p class="mt-1 text-[10px] text-rose-500">{{ $message }}</p>@enderror
+                    </div>
+
+                    <div class="mt-5 flex justify-end gap-2 border-t border-slate-100 pt-3">
+                        <button type="button" wire:click="closeReportModal"
+                                class="rounded-[4px] border border-slate-300 bg-white px-3.5 py-1.5 text-[11px] font-medium text-slate-700 transition hover:bg-slate-50">
+                            Kembali
+                        </button>
+                        <button type="submit" wire:loading.attr="disabled" wire:target="{{ $editingReportId ? 'updateReport' : 'saveReport' }}"
+                                class="rounded-[4px] bg-blue-600 px-3.5 py-1.5 text-[11px] font-medium text-white transition hover:bg-blue-700 disabled:opacity-60">
+                            {{ $editingReportId ? 'Simpan Perubahan' : 'Kirim Laporan' }}
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    @endif
+
+    {{-- Modal penolakan penawaran --}}
+    @if ($showDeclineModal)
+        <div class="fixed inset-0 z-[70] flex items-center justify-center p-4" role="dialog" aria-modal="true">
+            <div class="absolute inset-0 bg-slate-900/50" wire:click="dismissDeclineModal"></div>
+            <div class="relative w-full max-w-md rounded-[6px] bg-white p-5 shadow-lg">
+                <h3 class="text-sm font-semibold text-slate-900">Tolak penawaran tugas?</h3>
+                <p class="mt-2 text-[11px] leading-relaxed text-slate-500">
+                    Penolakan wajib disertai alasan agar koordinator dapat menawarkan tugas ke relawan lain.
+                </p>
+
+                <div class="mt-4">
+                    <label class="mb-1 block text-[11px] font-semibold text-slate-700">Alasan (wajib)</label>
+                    <select wire:model.live="declineReasonOption"
+                            class="w-full rounded-[4px] border border-slate-300 bg-white px-2.5 py-2 text-[11px] text-slate-800 focus:border-blue-500 focus:outline-none">
+                        <option value="">Pilih alasan penolakan</option>
+                        @foreach (\App\Livewire\Volunteer\TaskManager::DECLINE_REASONS as $reasonOption)
+                            <option value="{{ $reasonOption }}">{{ $reasonOption }}</option>
+                        @endforeach
+                        <option value="lainnya">Lainnya</option>
+                    </select>
+                    @error('declineReasonOption')<p class="mt-1 text-xs text-rose-500">{{ $message }}</p>@enderror
+                </div>
+
+                @if ($declineReasonOption === 'lainnya')
+                    <div class="mt-3">
+                        <label class="mb-1 block text-[11px] font-semibold text-slate-700">Alasan lainnya</label>
+                        <textarea wire:model="declineReasonOther" rows="3" maxlength="200"
+                                  placeholder="Tulis alasan penolakan"
+                                  class="w-full rounded-[4px] border border-slate-300 px-2.5 py-1.5 text-[11px] text-slate-800 focus:border-blue-500 focus:outline-none"></textarea>
+                        @error('declineReasonOther')<p class="mt-1 text-xs text-rose-500">{{ $message }}</p>@enderror
+                    </div>
+                @endif
+
+                <div class="mt-5 flex justify-end gap-2">
+                    <button type="button" wire:click="dismissDeclineModal"
+                            class="rounded-[4px] border border-slate-300 bg-white px-3.5 py-1.5 text-[11px] font-medium text-slate-700 transition hover:bg-slate-50">
+                        Kembali
+                    </button>
+                    <button type="button" wire:click="submitDecline" wire:loading.attr="disabled" wire:target="submitDecline"
+                            class="rounded-[4px] bg-rose-600 px-3.5 py-1.5 text-[11px] font-medium text-white transition hover:bg-rose-700 disabled:opacity-60">
+                        Tolak Penawaran
+                    </button>
+                </div>
+            </div>
+        </div>
+    @endif
 
     {{-- Modal pembatalan tugas --}}
     @if ($showCancelModal)
@@ -502,7 +750,7 @@
 
     {{-- Notifikasi --}}
     @if ($notification)
-        <div class="fixed left-4 right-4 top-4 z-[80] mx-auto max-w-lg rounded-lg px-4 py-3 text-sm text-white shadow-xl {{ $notificationType === 'success' ? 'bg-emerald-600' : 'bg-rose-600' }}">
+        <div class="fixed left-4 right-4 top-4 z-[80] mx-auto max-w-lg rounded-lg px-4 py-3 text-sm text-white shadow-xl {{ $notificationType === 'success' ? 'bg-emerald-600' : ($notificationType === 'warning' ? 'bg-amber-600' : 'bg-rose-600') }}">
             <div class="flex items-start justify-between gap-3">
                 <span>{{ $notification }}</span>
                 <button type="button" wire:click="dismissNotification" class="shrink-0 text-white/80 hover:text-white" aria-label="Tutup notifikasi">

@@ -66,6 +66,11 @@ class VolunteerTask extends Model
         return $this->hasMany(TaskAssignment::class);
     }
 
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
     public function scopeOngoing($query)
     {
         return $query->whereIn('status', ['terbuka', 'berjalan']);
