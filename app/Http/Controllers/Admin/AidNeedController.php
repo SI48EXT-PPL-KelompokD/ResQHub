@@ -2,13 +2,16 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\GoodsDonationStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreAidNeedRequest;
 use App\Http\Requests\UpdateAidNeedRequest;
 use App\Models\AidNeed;
+use App\Models\GoodsDonation;
 use App\Models\Item;
 use App\Models\Shelter;
 use App\Models\User;
+use App\Notifications\AidNeedClosedNotification;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -43,6 +46,7 @@ class AidNeedController extends Controller
                 fn (Builder $query) => $query->where('status', $request->string('status')->toString())
             )
             ->orderByRaw("CASE WHEN priority = 'mendesak' THEN 1 WHEN priority = 'tinggi' THEN 2 ELSE 3 END")
+            ->orderByRaw('deadline IS NULL')
             ->orderBy('deadline')
             ->latest()
             ->paginate(10)
@@ -64,6 +68,7 @@ class AidNeedController extends Controller
         $needs = $this->filteredQuery($request)
             ->where('status', 'terbuka')
             ->orderByRaw("CASE WHEN priority = 'mendesak' THEN 1 WHEN priority = 'tinggi' THEN 2 ELSE 3 END")
+            ->orderByRaw('deadline IS NULL')
             ->orderBy('deadline')
             ->latest()
             ->paginate(12)
@@ -116,6 +121,7 @@ class AidNeedController extends Controller
     public function update(UpdateAidNeedRequest $request, AidNeed $aidNeed)
     {
         Gate::authorize('update', $aidNeed);
+        abort_unless($aidNeed->status === 'terbuka', 403, 'Kebutuhan yang sudah ditutup atau terpenuhi tidak dapat diubah.');
 
         $aidNeed->update($request->validated());
 
@@ -139,6 +145,8 @@ class AidNeedController extends Controller
         ]);
 
         if ($hasCommitments) {
+            $this->notifyPledgers($aidNeed, $validated['close_reason']);
+
             return redirect()
                 ->route('admin.needs.index')
                 ->with('success', 'Kebutuhan yang sudah memiliki komitmen ditutup dan tetap disimpan.');
@@ -149,6 +157,30 @@ class AidNeedController extends Controller
         return redirect()
             ->route('admin.needs.index')
             ->with('success', 'Kebutuhan bantuan berhasil dihapus.');
+    }
+
+    /**
+     * Beri tahu donatur yang masih memiliki janji aktif (dijanjikan) pada kebutuhan yang ditutup.
+     */
+    private function notifyPledgers(AidNeed $aidNeed, string $closeReason): void
+    {
+        $itemName = $aidNeed->item?->name ?? 'barang';
+        $shelterName = $aidNeed->shelter?->name ?? 'posko';
+
+        GoodsDonation::query()
+            ->with('donor')
+            ->where('aid_need_id', $aidNeed->id)
+            ->where('status', GoodsDonationStatus::Dijanjikan->value)
+            ->get()
+            ->each(function (GoodsDonation $donation) use ($aidNeed, $itemName, $shelterName, $closeReason) {
+                $donation->donor?->notify(new AidNeedClosedNotification(
+                    $aidNeed,
+                    $donation,
+                    $itemName,
+                    $shelterName,
+                    $closeReason,
+                ));
+            });
     }
 
     /**

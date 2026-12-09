@@ -136,6 +136,14 @@ class Shelter extends Model
     }
 
     /**
+     * Titik kumpul evakuasi yang mengarah ke posko ini.
+     */
+    public function assemblyPoints(): HasMany
+    {
+        return $this->hasMany(AssemblyPoint::class, 'shelter_id');
+    }
+
+    /**
      * Fasilitas yang tersedia di posko ini.
      */
     public function facilities(): HasMany
@@ -193,6 +201,10 @@ class Shelter extends Model
             return false;
         }
 
+        if ($this->hasMovementHistory()) {
+            return false;
+        }
+
         if (DB::table('aid_needs')->where('shelter_id', $this->id)->exists()) {
             return false;
         }
@@ -202,6 +214,20 @@ class Shelter extends Model
         }
 
         return true;
+    }
+
+    /**
+     * Apakah posko ini pernah menjadi asal atau tujuan perpindahan pengungsi.
+     * Riwayat ini harus tetap menyimpan data posko, sehingga posko tidak boleh dihapus.
+     */
+    public function hasMovementHistory(): bool
+    {
+        return DB::table('refugee_movements')
+            ->where(function ($q) {
+                $q->where('from_shelter_id', $this->id)
+                    ->orWhere('to_shelter_id', $this->id);
+            })
+            ->exists();
     }
 
     /**
@@ -215,6 +241,8 @@ class Shelter extends Model
             $reasons[] = "masih menampung {$this->occupancy} jiwa pengungsi aktif";
         } elseif (DB::table('refugees')->where('shelter_id', $this->id)->exists()) {
             $reasons[] = 'memiliki riwayat pencatatan data pengungsi';
+        } elseif ($this->hasMovementHistory()) {
+            $reasons[] = 'memiliki riwayat perpindahan pengungsi';
         }
 
         if (DB::table('aid_needs')->where('shelter_id', $this->id)->exists()) {
@@ -487,4 +515,5 @@ class Shelter extends Model
 
         return number_format($dist, 1, ',', '.') . ' km';
     }
+
 }

@@ -31,6 +31,18 @@ class Item extends Model
     public function aidPackageItems(): HasMany { return $this->hasMany(AidPackageItem::class); }
     public function stocks(): HasMany { return $this->hasMany(Stock::class); }
 
+    /**
+     * Barang dianggap terpakai jika pernah dipakai di kebutuhan, paket, atau tercatat di stok posko.
+     * Barang terpakai hanya boleh dinonaktifkan, bukan dihapus, agar riwayat dan stok tidak hilang.
+     */
+    public function isInUse(): bool
+    {
+        return $this->aidNeeds()->withTrashed()->exists()
+            || $this->aidPackageItems()->exists()
+            || $this->stocks()->withTrashed()->exists()
+            || $this->distributions()->exists();
+    }
+
     public function scopeSearch(Builder $query, ?string $search): Builder
     {
         return $query->when($search, fn (Builder $q) => $q->where('name', 'like', "%{$search}%"));

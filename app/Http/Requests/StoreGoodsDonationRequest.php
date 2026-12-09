@@ -37,7 +37,7 @@ class StoreGoodsDonationRequest extends FormRequest
             }
 
             $need = AidNeed::find($this->integer('aid_need_id'));
-            $remaining = max(0, $need->qty_needed - $need->qty_pledged);
+            $remaining = max(0, $need->qty_needed - $need->qty_fulfilled - $need->qty_pledged);
 
             if ($this->integer('quantity') > $remaining) {
                 $validator->errors()->add('quantity', "Jumlah maksimal {$remaining} sesuai sisa kebutuhan.");

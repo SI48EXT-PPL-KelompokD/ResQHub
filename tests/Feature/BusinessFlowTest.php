@@ -126,12 +126,12 @@ class BusinessFlowTest extends TestCase
 
         $items = collect(AppNavigation::forUser($koordinator))->pluck('items')->flatten(1);
 
-        $this->assertTrue($items->firstWhere('label', 'Penyaluran')['soon']);
-        $this->assertNull($items->firstWhere('label', 'Penyaluran')['route']);
+        $this->assertTrue($items->firstWhere('label', 'SOS Masuk')['soon']);
+        $this->assertNull($items->firstWhere('label', 'SOS Masuk')['route']);
 
         $this->actingAs($koordinator)->get('/admin/dashboard')
             ->assertOk()
-            ->assertSee('Penyaluran')
+            ->assertSee('SOS Masuk')
             ->assertSee('Segera')
             ->assertDontSee('Modul B')
             ->assertDontSee('Peta Publik (Haversine)');

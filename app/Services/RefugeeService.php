@@ -335,6 +335,7 @@ class RefugeeService
         return DB::transaction(function () use ($user, $refugee, $fromShelter, $checkedOutAt) {
             /** @var Shelter $lockedFromShelter */
             $lockedFromShelter = Shelter::lockForUpdate()->findOrFail($fromShelter->id);
+            $refugee = $this->lockActiveRefugee($refugee);
 
             $refugee->update([
                 'status' => 'pulang',
@@ -389,6 +390,7 @@ class RefugeeService
             $lockedFromShelter = Shelter::lockForUpdate()->findOrFail($fromShelter->id);
             /** @var Shelter $lockedToShelter */
             $lockedToShelter = Shelter::lockForUpdate()->findOrFail($toShelterId);
+            $refugee = $this->lockActiveRefugee($refugee);
 
             if ($lockedToShelter->status === 'ditutup') {
                 throw ValidationException::withMessages([
@@ -612,6 +614,22 @@ class RefugeeService
                 ],
             ]);
         }
+    }
+
+    /**
+     * Baca ulang pengungsi di dalam transaksi agar aksi dari dua tab tidak mengurangi okupansi dua kali.
+     */
+    protected function lockActiveRefugee(Refugee $refugee): Refugee
+    {
+        $locked = Refugee::lockForUpdate()->findOrFail($refugee->id);
+
+        if ($locked->status === 'pulang' || (int) $locked->shelter_id !== (int) $refugee->shelter_id) {
+            throw ValidationException::withMessages([
+                'status' => ['Data pengungsi ini baru saja diubah. Muat ulang halaman lalu coba lagi.'],
+            ]);
+        }
+
+        return $locked;
     }
 
     protected function ensureCanViewModule(User $user): void
