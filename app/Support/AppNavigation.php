@@ -53,6 +53,8 @@ class AppNavigation
             self::section('Logistik dan Donasi', [
                 self::link('Katalog Barang', 'admin.items.index', 'box', ['admin.items.*']),
                 self::link('Stok Logistik', 'admin.stocks.index', 'chart', ['admin.stocks.*', 'admin.aid-needs.*']),
+                self::link('Penerimaan Donasi', 'admin.donation-receipts.index', 'inbox', ['admin.donation-receipts.*']),
+                self::link('Penyaluran', 'admin.distributions.index', 'truck', ['admin.distributions.*']),
                 self::link('Rekening Donasi', 'admin.donation-accounts', 'card', ['admin.donation-accounts']),
                 self::soon('Donasi Dana', 'wallet'),
             ]),
@@ -76,8 +78,8 @@ class AppNavigation
                 self::link('Kebutuhan', 'admin.needs.index', 'box', ['admin.needs.*']),
                 self::link('Stok Logistik', 'admin.stocks.index', 'chart', ['admin.stocks.*', 'admin.aid-needs.*']),
                 self::soon('Paket Bantuan', 'gift'),
-                self::soon('Penerimaan Donasi', 'inbox'),
-                self::soon('Penyaluran', 'truck'),
+                self::link('Penerimaan Donasi', 'admin.donation-receipts.index', 'inbox', ['admin.donation-receipts.*']),
+                self::link('Penyaluran', 'admin.distributions.index', 'truck', ['admin.distributions.*']),
             ]),
             self::section('Tanggap Darurat', [
                 self::soon('SOS Masuk', 'alert'),

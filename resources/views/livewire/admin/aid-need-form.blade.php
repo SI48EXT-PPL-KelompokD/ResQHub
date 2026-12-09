@@ -128,7 +128,10 @@
 
             <!-- Tenggat Waktu (Deadline) -->
             <div>
-                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Tenggat Waktu Kebutuhan (Opsional)</label>
+                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                    Tenggat Waktu Kebutuhan
+                    <span class="text-rose-500 font-normal normal-case">(Wajib jika prioritas Mendesak)</span>
+                </label>
                 <input 
                     type="date" 
                     wire:model="deadline"

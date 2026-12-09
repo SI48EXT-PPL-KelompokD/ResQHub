@@ -129,6 +129,21 @@ class User extends Authenticatable
         return $this->hasMany(Shelter::class, 'coordinator_id');
     }
 
+    public function coordinatedShelters(): HasMany
+    {
+        return $this->managedShelters();
+    }
+
+    public function goodsDonations(): HasMany
+    {
+        return $this->hasMany(GoodsDonation::class, 'donor_id');
+    }
+
+    public function donationReceipts(): HasMany
+    {
+        return $this->hasMany(DonationReceipt::class, 'received_by');
+    }
+
     public function canManageShelter(Shelter|int $shelter): bool
     {
         if ($this->isAdmin()) {
