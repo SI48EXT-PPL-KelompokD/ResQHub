@@ -130,6 +130,27 @@ class ItemCatalogTest extends TestCase
         $this->assertDatabaseHas('items', ['id' => $item->id, 'is_active' => false]);
     }
 
+    public function test_item_with_only_stock_is_deactivated_and_stock_is_kept(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $item = Item::create(['name' => 'Matras', 'category' => 'peralatan', 'unit' => 'lembar', 'min_threshold' => 50]);
+        $eventId = DB::table('disaster_events')->insertGetId([
+            'name' => 'Banjir', 'disaster_type' => 'banjir', 'severity' => 'sedang', 'status' => 'aktif',
+            'regency' => 'Bandung', 'lat' => 0, 'lng' => 0, 'started_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $shelterId = DB::table('shelters')->insertGetId([
+            'disaster_event_id' => $eventId, 'coordinator_id' => $admin->id, 'name' => 'Posko', 'address' => 'Alamat',
+            'lat' => 0, 'lng' => 0, 'capacity' => 100, 'contact' => '000', 'status' => 'aktif', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        DB::table('stocks')->insert(['shelter_id' => $shelterId, 'item_id' => $item->id, 'quantity' => 80, 'min_threshold' => 50, 'created_at' => now(), 'updated_at' => now()]);
+
+        $this->actingAs($admin)->delete(route('admin.items.destroy', $item))
+            ->assertRedirect(route('admin.items.index'))->assertSessionHas('success');
+
+        $this->assertDatabaseHas('items', ['id' => $item->id, 'is_active' => false]);
+        $this->assertDatabaseHas('stocks', ['shelter_id' => $shelterId, 'item_id' => $item->id, 'quantity' => 80, 'deleted_at' => null]);
+    }
+
     public function test_inactive_item_is_not_available_for_new_choices(): void
     {
         $active = Item::create(['name' => 'Beras', 'category' => 'pangan', 'unit' => 'kg']);
