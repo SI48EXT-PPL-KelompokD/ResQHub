@@ -43,7 +43,7 @@ class AppNavigation
         return [
             self::section('Tanggap Darurat', [
                 self::link('Verifikasi Laporan', 'admin.reports.verification', 'check', ['admin.reports.verification', 'admin.reports.verify'], $pendingReports),
-                self::soon('SOS Masuk', 'alert'),
+                self::link('SOS Masuk', 'admin.sos.index', 'alert', ['admin.sos.*']),
                 self::link('Peringatan Dini', 'admin.warnings.index', 'bell', ['admin.warnings.*'], $activeWarnings),
             ]),
             self::section('Posko dan Pengungsi', [
@@ -86,7 +86,7 @@ class AppNavigation
                 self::link('Penyaluran', 'admin.distributions.index', 'truck', ['admin.distributions.*']),
             ]),
             self::section('Tanggap Darurat', [
-                self::soon('SOS Masuk', 'alert'),
+                self::link('SOS Masuk', 'admin.sos.index', 'alert', ['admin.sos.*']),
                 self::link('Tugas Relawan', 'admin.tasks', 'clipboard', ['admin.tasks']),
                 self::link('Daftar Relawan', 'admin.volunteers', 'users', ['admin.volunteers']),
             ]),
@@ -126,7 +126,7 @@ class AppNavigation
         return [
             self::section('Darurat', [
                 self::link('Laporan Saya', 'admin.reports.index', 'document', ['admin.reports.*']),
-                self::soon('Kirim SOS', 'alert'),
+                self::link('SOS Saya', 'admin.sos.index', 'alert', ['admin.sos.*']),
                 self::link('Peringatan Dini', 'warnings.public', 'bell', ['warnings.public', 'warnings.public.*']),
             ]),
             self::section('Informasi', [

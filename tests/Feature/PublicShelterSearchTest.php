@@ -158,6 +158,26 @@ class PublicShelterSearchTest extends TestCase
             ->assertDontSee('Posko Kapasitas Hampir Penuh');
     }
 
+    public function test_statistik_peta_tetap_global_saat_daftar_difilter(): void
+    {
+        $initial = Livewire::test(ShelterSearch::class)->viewData('stats');
+        $base = ['capacity' => 100, 'status' => 'aktif'];
+        Shelter::factory()->create([...$base, 'occupancy' => 79]);
+        Shelter::factory()->create([...$base, 'occupancy' => 80]);
+        Shelter::factory()->create([...$base, 'occupancy' => 100]);
+        Shelter::factory()->create([...$base, 'occupancy' => 10, 'status' => 'penuh']);
+        Shelter::factory()->closed()->create(['capacity' => 100, 'occupancy' => 30]);
+
+        $stats = Livewire::test(ShelterSearch::class)->set('capacityFilter', 'tersedia')->viewData('stats');
+
+        $this->assertEquals($initial['total_shelters'] + 4, $stats['total_shelters']);
+        $this->assertEquals($initial['total_available'] + 1, $stats['total_available']);
+        $this->assertEquals($initial['total_nearly_full'] + 1, $stats['total_nearly_full']);
+        $this->assertEquals($initial['total_full'] + 2, $stats['total_full']);
+        $this->assertEquals($initial['total_capacity'] + 400, $stats['total_capacity']);
+        $this->assertEquals($initial['total_occupancy'] + 269, $stats['total_occupancy']);
+    }
+
     public function test_public_search_filters_by_radius_distance(): void
     {
         $event = DisasterEvent::where('status', 'aktif')->first();

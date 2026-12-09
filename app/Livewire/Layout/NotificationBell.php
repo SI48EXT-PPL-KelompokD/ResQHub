@@ -34,6 +34,7 @@ class NotificationBell extends Component
             isset($data['medical_referral_id']) && $user->canAccessModule('modul_c') && Route::has('admin.medical-referrals') => route('admin.medical-referrals', ['referral' => $data['medical_referral_id']]),
             isset($data['health_check_id']) && $user->canAccessModule('modul_c') => route('admin.health-checks'),
             isset($data['disaster_report_id']) && $user->isWarga() => route('admin.reports.show', $data['disaster_report_id']),
+            isset($data['sos_request_id']) && ($user->isWarga() || $user->isKoordinator() || $user->isAdmin()) => route('admin.sos.show', $data['sos_request_id']),
             isset($data['task_id']) && $user->canAccessModule('modul_g') => route('admin.tasks'),
             default => null,
         };
