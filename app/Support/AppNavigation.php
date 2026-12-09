@@ -50,11 +50,15 @@ class AppNavigation
                 self::link('Posko', 'admin.shelters', 'building', ['admin.shelters*']),
                 self::link('Pengungsi', 'admin.refugees', 'users', ['admin.refugees*']),
                 self::link('Pemeriksaan', 'admin.health-checks', 'heart', ['admin.health-checks*']),
+                self::link('Rujukan Medis', 'admin.medical-referrals', 'cross', ['admin.medical-referrals*']),
                 self::link('Tugas Relawan', 'admin.tasks', 'clipboard', ['admin.tasks']),
+                self::link('Daftar Relawan', 'admin.volunteers', 'users', ['admin.volunteers']),
             ]),
             self::section('Logistik dan Donasi', [
                 self::link('Katalog Barang', 'admin.items.index', 'box', ['admin.items.*']),
                 self::link('Stok Logistik', 'admin.stocks.index', 'chart', ['admin.stocks.*', 'admin.aid-needs.*']),
+                self::link('Penerimaan Donasi', 'admin.donation-receipts.index', 'inbox', ['admin.donation-receipts.*']),
+                self::link('Penyaluran', 'admin.distributions.index', 'truck', ['admin.distributions.*']),
                 self::link('Rekening Donasi', 'admin.donation-accounts', 'card', ['admin.donation-accounts']),
                 self::link('Donasi Dana', 'admin.fund-donations.index', 'wallet', ['admin.fund-donations.*'], $pendingFundDonations),
             ]),
@@ -72,18 +76,19 @@ class AppNavigation
                 self::soon('Titik Kumpul', 'pin'),
                 self::link('Pengungsi', 'admin.refugees', 'users', ['admin.refugees*']),
                 self::link('Pemeriksaan', 'admin.health-checks', 'heart', ['admin.health-checks*']),
-                self::soon('Rujukan Medis', 'cross'),
+                self::link('Rujukan Medis', 'admin.medical-referrals', 'cross', ['admin.medical-referrals*']),
             ]),
             self::section('Logistik', [
                 self::link('Kebutuhan', 'admin.needs.index', 'box', ['admin.needs.*']),
                 self::link('Stok Logistik', 'admin.stocks.index', 'chart', ['admin.stocks.*', 'admin.aid-needs.*']),
-                self::soon('Paket Bantuan', 'gift'),
-                self::soon('Penerimaan Donasi', 'inbox'),
-                self::soon('Penyaluran', 'truck'),
+                self::link('Paket Bantuan', 'admin.packages.index', 'gift', ['admin.packages.*']),
+                self::link('Penerimaan Donasi', 'admin.donation-receipts.index', 'inbox', ['admin.donation-receipts.*']),
+                self::link('Penyaluran', 'admin.distributions.index', 'truck', ['admin.distributions.*']),
             ]),
             self::section('Tanggap Darurat', [
                 self::soon('SOS Masuk', 'alert'),
                 self::link('Tugas Relawan', 'admin.tasks', 'clipboard', ['admin.tasks']),
+                self::link('Daftar Relawan', 'admin.volunteers', 'users', ['admin.volunteers']),
             ]),
         ];
     }
@@ -94,10 +99,10 @@ class AppNavigation
             self::section('Layanan Kesehatan', [
                 self::link('Pengungsi', 'admin.refugees', 'users', ['admin.refugees*']),
                 self::link('Pemeriksaan', 'admin.health-checks', 'heart', ['admin.health-checks*']),
-                self::soon('Rujukan Medis', 'cross'),
+                self::link('Rujukan Medis', 'admin.medical-referrals', 'cross', ['admin.medical-referrals*']),
             ]),
             self::section('Penugasan', [
-                self::soon('Tugas Saya', 'clipboard'),
+                self::link('Tugas Saya', 'admin.tasks', 'clipboard', ['admin.tasks']),
                 self::soon('Laporan Tugas', 'document'),
             ]),
         ];

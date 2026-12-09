@@ -3,12 +3,12 @@
 namespace App\Livewire\Admin;
 
 use App\Models\User;
-use Livewire\Component;
-use Livewire\WithPagination;
-use Livewire\Attributes\Layout;
-use Livewire\Attributes\Title;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
+use Livewire\Attributes\Layout;
+use Livewire\Attributes\Title;
+use Livewire\Component;
+use Livewire\WithPagination;
 
 #[Layout('layouts.admin')]
 #[Title('Manajemen Pengguna - ResQHub')]
@@ -17,22 +17,33 @@ class UserManagement extends Component
     use WithPagination;
 
     public $search = '';
+
     public $roleFilter = '';
+
     public $statusFilter = '';
 
     // Modal state
     public $showCreateModal = false;
+
     public $showEditModal = false;
+
     public $showDeleteModal = false;
 
     // Form inputs
     public $userId;
+
     public $name = '';
+
     public $email = '';
+
     public $phone = '';
+
     public $password = '';
+
     public $role = 'warga';
+
     public $regency = '';
+
     public $is_active = true;
 
     // Flash message
@@ -40,7 +51,7 @@ class UserManagement extends Component
 
     public function mount(): void
     {
-        if (!auth()->user()->isAdmin()) {
+        if (! auth()->user()->isAdmin()) {
             abort(403, 'Akses Ditolak: Hanya Admin Pusdalops BPBD yang memiliki wewenang mengelola pengguna.');
         }
     }
@@ -135,7 +146,7 @@ class UserManagement extends Component
         ]);
 
         $user = User::findOrFail($this->userId);
-        
+
         $data = [
             'name' => $this->name,
             'email' => $this->email,
@@ -145,7 +156,7 @@ class UserManagement extends Component
             'is_active' => $this->is_active,
         ];
 
-        if (!empty($this->password)) {
+        if (! empty($this->password)) {
             $data['password'] = Hash::make($this->password);
         }
 
@@ -159,7 +170,7 @@ class UserManagement extends Component
     public function toggleStatus($id)
     {
         $user = User::findOrFail($id);
-        $user->is_active = !$user->is_active;
+        $user->is_active = ! $user->is_active;
         $user->save();
 
         $statusText = $user->is_active ? 'diaktifkan' : 'dinonaktifkan';
@@ -177,10 +188,20 @@ class UserManagement extends Component
         if ($this->userId === auth()->id()) {
             $this->notify('Anda tidak dapat menghapus akun Anda sendiri.', 'error');
             $this->showDeleteModal = false;
+
             return;
         }
 
         $user = User::findOrFail($this->userId);
+
+        if ($user->volunteerProfile?->hasActiveTask()) {
+            $this->notify("Pengguna {$user->name} masih memiliki penugasan relawan aktif. Selesaikan atau batalkan tugasnya terlebih dahulu.", 'error');
+            $this->showDeleteModal = false;
+            $this->userId = null;
+
+            return;
+        }
+
         $name = $user->name;
         $user->delete();
 
@@ -219,16 +240,16 @@ class UserManagement extends Component
     {
         $query = User::query();
 
-        if (!empty($this->search)) {
+        if (! empty($this->search)) {
             $query->where(function ($q) {
-                $q->where('name', 'like', '%' . $this->search . '%')
-                  ->orWhere('email', 'like', '%' . $this->search . '%')
-                  ->orWhere('phone', 'like', '%' . $this->search . '%')
-                  ->orWhere('regency', 'like', '%' . $this->search . '%');
+                $q->where('name', 'like', '%'.$this->search.'%')
+                    ->orWhere('email', 'like', '%'.$this->search.'%')
+                    ->orWhere('phone', 'like', '%'.$this->search.'%')
+                    ->orWhere('regency', 'like', '%'.$this->search.'%');
             });
         }
 
-        if (!empty($this->roleFilter)) {
+        if (! empty($this->roleFilter)) {
             $query->where('role', $this->roleFilter);
         }
 

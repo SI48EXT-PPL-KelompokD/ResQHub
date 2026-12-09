@@ -32,9 +32,7 @@
             <div class="grid gap-5 md:grid-cols-2">
                 @forelse ($needs as $need)
                     @php
-                        $progress = $need->qty_needed > 0
-                            ? min(100, (int) round(($need->qty_fulfilled / $need->qty_needed) * 100))
-                            : 0;
+                        $progress = $need->progressPercent();
                     @endphp
                     <article class="border border-line bg-white p-5">
                         <div class="flex items-start justify-between gap-4">
@@ -57,13 +55,13 @@
                         </div>
                         <div class="mt-5">
                             <div class="mb-1 flex items-center justify-between text-xs text-slate-500">
-                                <span>Terpenuhi {{ number_format($need->qty_fulfilled) }} dari {{ number_format($need->qty_needed) }}</span>
-                                <span>{{ $progress }}%</span>
+                                <span>Dijanjikan {{ number_format($need->qty_pledged) }} · Terpenuhi {{ number_format($need->qty_fulfilled) }} dari {{ number_format($need->qty_needed) }}</span>
+                                <span>{{ $progress['fulfilled'] + $progress['pledged'] }}%</span>
                             </div>
-                            <div class="h-1.5 bg-slate-200">
-                                <div class="h-1.5 bg-brand-600" style="width: {{ $progress }}%"></div>
+                            <div class="flex h-1.5 bg-slate-200">
+                                <div class="h-1.5 bg-brand-600" style="width: {{ $progress['fulfilled'] }}%"></div>
+                                <div class="h-1.5 bg-blue-300" style="width: {{ $progress['pledged'] }}%"></div>
                             </div>
-                            <p class="mt-1 text-xs text-slate-500">Dijanjikan {{ number_format($need->qty_pledged, 0, ',', '.') }} {{ $need->item->unit }}</p>
                         </div>
                         @php
                             $stillNeeded = max(0, $need->qty_needed - $need->qty_fulfilled - $need->qty_pledged);

@@ -3,10 +3,13 @@
 namespace Tests\Feature;
 
 use App\Models\AidNeed;
+use App\Models\GoodsDonation;
 use App\Models\Item;
 use App\Models\User;
+use App\Notifications\AidNeedClosedNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
 class AidNeedTest extends TestCase
@@ -204,6 +207,33 @@ class AidNeedTest extends TestCase
         ]);
     }
 
+    public function test_closing_committed_need_notifies_donors_with_active_pledges(): void
+    {
+        Notification::fake();
+        $coordinator = $this->coordinator();
+        $donor = User::factory()->create(['role' => 'donatur']);
+        $otherDonor = User::factory()->create(['role' => 'donatur']);
+        $need = $this->need($coordinator, 'Mie Instan', ['qty_needed' => 20, 'qty_pledged' => 5]);
+
+        $pledge = GoodsDonation::create([
+            'code' => 'DN-TEST-0001', 'donor_id' => $donor->id, 'aid_need_id' => $need->id, 'quantity' => 5,
+            'delivery_method' => 'antar', 'est_arrival' => now()->addDay()->toDateString(), 'status' => 'dijanjikan',
+        ]);
+        GoodsDonation::create([
+            'code' => 'DN-TEST-0002', 'donor_id' => $otherDonor->id, 'aid_need_id' => $need->id, 'quantity' => 3,
+            'delivery_method' => 'antar', 'est_arrival' => now()->addDay()->toDateString(), 'status' => 'dibatalkan',
+        ]);
+
+        $this->actingAs($coordinator)->delete(route('admin.needs.destroy', $need), [
+            'close_reason' => 'Posko menerima bantuan dari jalur lain',
+        ])->assertRedirect(route('admin.needs.index'));
+
+        Notification::assertSentTo($donor, AidNeedClosedNotification::class, function ($notification) use ($pledge) {
+            return $notification->donation->is($pledge);
+        });
+        Notification::assertNotSentTo($otherDonor, AidNeedClosedNotification::class);
+    }
+
     public function test_public_board_shows_open_needs_and_filters_by_priority(): void
     {
         $coordinator = $this->coordinator();
@@ -231,6 +261,19 @@ class AidNeedTest extends TestCase
             ->assertSee('Air Darurat')
             ->assertDontSee('Selimut Biasa')
             ->assertSee('Papan Kebutuhan Bantuan');
+    }
+
+    public function test_remaining_quantity_subtracts_both_pledged_and_fulfilled(): void
+    {
+        $coordinator = $this->coordinator();
+        $need = $this->need($coordinator, 'Gula', [
+            'qty_needed' => 100,
+            'qty_pledged' => 30,
+            'qty_fulfilled' => 40,
+        ]);
+
+        $this->assertSame(30, $need->remainingQuantity());
+        $this->assertSame(['fulfilled' => 40, 'pledged' => 30], $need->progressPercent());
     }
 
     public function test_non_coordinator_cannot_access_management_pages(): void
