@@ -498,4 +498,113 @@ class StockLogisticsTest extends TestCase
             'status' => 'terbuka',
         ]);
     }
+
+    /**
+     * 7. (Revisi Otorisasi PBI-16): Koordinator tidak boleh mengajukan kebutuhan untuk posko lain
+     */
+    public function test_coordinator_cannot_submit_aid_need_for_other_shelter(): void
+    {
+        $otherStock = Stock::create([
+            'shelter_id' => $this->otherShelter->id,
+            'item_id' => $this->riceItem->id,
+            'quantity' => 5,
+            'min_threshold' => 50,
+        ]);
+
+        // Tidak boleh membuka modal kebutuhan posko lain
+        Livewire::actingAs($this->coordinator)
+            ->test(StockManagement::class)
+            ->call('openNeedModal', $otherStock->id)
+            ->assertForbidden();
+
+        // Tidak boleh langsung submitAidNeed untuk posko lain
+        Livewire::actingAs($this->coordinator)
+            ->test(StockManagement::class)
+            ->set('needShelterId', $this->otherShelter->id)
+            ->set('needItemId', $this->riceItem->id)
+            ->set('needQty', 50)
+            ->set('needPriority', 'tinggi')
+            ->set('needDeadline', Carbon::now()->addDays(2)->format('Y-m-d'))
+            ->call('submitAidNeed')
+            ->assertForbidden();
+
+        // Tidak boleh membuka modal adjust / delete stok posko lain
+        Livewire::actingAs($this->coordinator)
+            ->test(StockManagement::class)
+            ->call('openAdjustModal', $otherStock->id)
+            ->assertForbidden();
+
+        Livewire::actingAs($this->coordinator)
+            ->test(StockManagement::class)
+            ->call('openDeleteModal', $otherStock->id)
+            ->assertForbidden();
+
+        $this->assertDatabaseCount('aid_needs', 0);
+    }
+
+    /**
+     * 8. (Revisi Validasi AidNeedForm): Menolak kebutuhan ganda terbuka dan Mendesak tanpa batas waktu
+     */
+    public function test_aid_need_form_rejects_duplicate_open_need_and_mendesak_without_deadline(): void
+    {
+        // Mendesak tanpa batas waktu harus ditolak
+        Livewire::actingAs($this->coordinator)
+            ->test(AidNeedForm::class)
+            ->set('shelter_id', $this->shelter->id)
+            ->set('item_id', $this->riceItem->id)
+            ->set('qty_needed', 50)
+            ->set('priority', 'mendesak')
+            ->set('deadline', '')
+            ->call('submit')
+            ->assertHasErrors(['deadline']);
+
+        $this->assertDatabaseCount('aid_needs', 0);
+
+        // Buat satu kebutuhan terbuka terlebih dahulu
+        AidNeed::create([
+            'shelter_id' => $this->shelter->id,
+            'item_id' => $this->riceItem->id,
+            'qty_needed' => 40,
+            'qty_pledged' => 0,
+            'qty_fulfilled' => 0,
+            'priority' => 'tinggi',
+            'deadline' => Carbon::now()->addDays(3)->format('Y-m-d'),
+            'status' => 'terbuka',
+        ]);
+
+        // Mengajukan kebutuhan ganda untuk barang & posko yang sama harus ditolak di AidNeedForm
+        Livewire::actingAs($this->coordinator)
+            ->test(AidNeedForm::class)
+            ->set('shelter_id', $this->shelter->id)
+            ->set('item_id', $this->riceItem->id)
+            ->set('qty_needed', 60)
+            ->set('priority', 'tinggi')
+            ->set('deadline', Carbon::now()->addDays(2)->format('Y-m-d'))
+            ->call('submit')
+            ->assertHasErrors(['item_id']);
+
+        // Mengajukan kebutuhan ganda di modal StockManagement juga harus ditolak
+        Livewire::actingAs($this->coordinator)
+            ->test(StockManagement::class)
+            ->set('needShelterId', $this->shelter->id)
+            ->set('needItemId', $this->riceItem->id)
+            ->set('needQty', 60)
+            ->set('needPriority', 'tinggi')
+            ->set('needDeadline', Carbon::now()->addDays(2)->format('Y-m-d'))
+            ->call('submitAidNeed')
+            ->assertHasErrors(['needItemId']);
+
+        // Mendesak tanpa batas waktu di modal StockManagement juga harus ditolak
+        Livewire::actingAs($this->coordinator)
+            ->test(StockManagement::class)
+            ->set('needShelterId', $this->shelter->id)
+            ->set('needItemId', $this->waterItem->id)
+            ->set('needQty', 30)
+            ->set('needPriority', 'mendesak')
+            ->set('needDeadline', '')
+            ->call('submitAidNeed')
+            ->assertHasErrors(['needDeadline']);
+
+        $this->assertDatabaseCount('aid_needs', 1);
+    }
 }

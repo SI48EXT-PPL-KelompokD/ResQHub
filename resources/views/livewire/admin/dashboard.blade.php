@@ -56,17 +56,28 @@
     </dl>
 
     @if (! empty($triageSummary) && ($user->isAdmin() || $user->isKoordinator() || $user->isNakes()))
-        <section class="{{ $panel }} flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-                <h2 class="{{ $panelTitle }}">Triase hari ini</h2>
-                <p class="mt-0.5 text-sm text-slate-700">{{ $triageSummary['totals']['total'] }} pemeriksaan, {{ $triageSummary['unreferred_merah'] ?? 0 }} triase merah belum dirujuk.</p>
+        <section class="{{ $panel }} divide-y divide-slate-200">
+            <div class="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                    <h2 class="{{ $panelTitle }}">Triase hari ini</h2>
+                    <p class="mt-0.5 text-sm text-slate-700">{{ $triageSummary['totals']['total'] }} pemeriksaan, {{ $triageSummary['unreferred_merah'] ?? 0 }} triase merah belum dirujuk.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm font-semibold">
+                    <span class="text-green-800">Hijau {{ $triageSummary['totals']['hijau'] }}</span>
+                    <span class="text-amber-800">Kuning {{ $triageSummary['totals']['kuning'] }}</span>
+                    <span class="text-red-800">Merah {{ $triageSummary['totals']['merah'] }}</span>
+                    <a href="{{ route('admin.health-checks') }}" wire:navigate class="rq-link">Kelola pemeriksaan</a>
+                </div>
             </div>
-            <div class="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm font-semibold">
-                <span class="text-green-800">Hijau {{ $triageSummary['totals']['hijau'] }}</span>
-                <span class="text-amber-800">Kuning {{ $triageSummary['totals']['kuning'] }}</span>
-                <span class="text-red-800">Merah {{ $triageSummary['totals']['merah'] }}</span>
-                <a href="{{ route('admin.health-checks') }}" wire:navigate class="rq-link">Kelola pemeriksaan</a>
-            </div>
+            @if (! empty($referralSummary))
+                <div class="flex flex-col gap-2 bg-slate-50/60 px-5 py-3 sm:flex-row sm:items-center sm:justify-between text-sm">
+                    <p class="text-slate-700">
+                        <span class="font-semibold text-ink">Rujukan medis:</span>
+                        {{ $referralSummary['diajukan'] }} diajukan · {{ $referralSummary['dalam_perjalanan'] }} dalam perjalanan · {{ $referralSummary['diterima_faskes'] }} diterima faskes · {{ $referralSummary['selesai'] }} selesai
+                    </p>
+                    <a href="{{ route('admin.medical-referrals') }}" wire:navigate class="rq-link font-semibold shrink-0">Kelola rujukan</a>
+                </div>
+            @endif
         </section>
     @endif
 
@@ -206,6 +217,29 @@
                         @endforelse
                     </ul>
                 </section>
+            @endisset
+
+            {{-- Peringatan fasilitas tidak berfungsi: koordinator (PBI-05) --}}
+            @isset($brokenFacilities)
+                @if ($brokenFacilities->isNotEmpty())
+                    <section class="{{ $panel }} border-red-300" role="alert">
+                        <div class="{{ $panelHead }}">
+                            <h2 class="{{ $panelTitle }}">Peringatan fasilitas posko</h2>
+                            <a href="{{ route('admin.shelters') }}" wire:navigate class="rq-link text-sm">Kelola fasilitas</a>
+                        </div>
+                        <ul class="divide-y divide-slate-200">
+                            @foreach ($brokenFacilities as $facility)
+                                <li wire:key="broken-facility-{{ $facility->id }}" class="flex items-center justify-between gap-4 px-5 py-3">
+                                    <div class="min-w-0">
+                                        <p class="font-semibold text-ink">{{ $facility->type_label }}</p>
+                                        <p class="mt-0.5 truncate text-[13px] text-slate-600">{{ $facility->shelter->name }}{{ $facility->note ? ' · '.$facility->note : '' }}</p>
+                                    </div>
+                                    <span class="shrink-0 rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-[12px] font-semibold text-red-700">Tidak berfungsi</span>
+                                </li>
+                            @endforeach
+                        </ul>
+                    </section>
+                @endif
             @endisset
 
             {{-- Stok menipis: admin dan koordinator --}}

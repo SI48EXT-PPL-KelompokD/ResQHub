@@ -65,10 +65,42 @@ class DisasterEvent extends Model
     }
 
     /**
+     * Relasi ke titik kumpul evakuasi pada kejadian bencana ini.
+     */
+    public function assemblyPoints(): HasMany
+    {
+        return $this->hasMany(AssemblyPoint::class);
+    }
+
+    /**
      * Relasi ke permintaan bantuan darurat (SOS) yang terkait kejadian bencana ini.
      */
     public function sosRequests(): HasMany
     {
         return $this->hasMany(SosRequest::class);
+    }
+
+    /**
+     * Relasi ke donasi dana yang ditujukan untuk kejadian bencana ini.
+     */
+    public function fundDonations(): HasMany
+    {
+        return $this->hasMany(FundDonation::class);
+    }
+
+    /**
+     * Total nominal donasi dana terverifikasi untuk kejadian ini.
+     */
+    public function verifiedFundTotal(): float
+    {
+        return (float) $this->fundDonations()->verified()->sum('amount');
+    }
+
+    /**
+     * Jumlah donatur unik yang donasinya telah terverifikasi pada kejadian ini.
+     */
+    public function verifiedFundDonorCount(): int
+    {
+        return (int) $this->fundDonations()->verified()->distinct('donor_id')->count('donor_id');
     }
 }
