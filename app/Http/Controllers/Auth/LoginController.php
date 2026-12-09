@@ -6,10 +6,14 @@ use App\Http\Controllers\Controller;
 use App\Support\IntendedRedirect;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class LoginController extends Controller
 {
+    private const MAX_ATTEMPTS = 5;
+
     /**
      * Tampilkan formulir login.
      */
@@ -45,11 +49,24 @@ class LoginController extends Controller
 
         $remember = $request->boolean('remember');
 
+        // Batasi percobaan gagal per akun dan alamat IP agar kata sandi tidak mudah ditebak
+        $throttleKey = Str::lower($loginInput).'|'.$request->ip();
+
+        if (RateLimiter::tooManyAttempts($throttleKey, self::MAX_ATTEMPTS)) {
+            throw ValidationException::withMessages([
+                'login' => ['Terlalu banyak percobaan masuk. Coba lagi dalam '.RateLimiter::availableIn($throttleKey).' detik.'],
+            ]);
+        }
+
         if (!Auth::attempt($attemptCredentials, $remember)) {
+            RateLimiter::hit($throttleKey);
+
             throw ValidationException::withMessages([
                 'login' => ['Email / nomor HP atau kata sandi yang Anda masukkan tidak sesuai.'],
             ]);
         }
+
+        RateLimiter::clear($throttleKey);
 
         $user = Auth::user();
 

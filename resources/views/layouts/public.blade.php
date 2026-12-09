@@ -50,6 +50,7 @@
     @php
         $publicLinks = [
             ['label' => 'Beranda', 'route' => 'home'],
+            ['label' => 'Peringatan Dini', 'route' => 'warnings.public'],
             ['label' => 'Peta Posko', 'route' => 'public.shelters'],
             ['label' => 'Kebutuhan Bantuan', 'route' => 'needs.public'],
         ];

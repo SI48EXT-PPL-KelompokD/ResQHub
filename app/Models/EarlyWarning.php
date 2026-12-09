@@ -78,6 +78,55 @@ class EarlyWarning extends Model
         return $this->status === self::STATUS_ACTIVE;
     }
 
+    /**
+     * Label status untuk tampilan admin.
+     *
+     * @return array<string, string>
+     */
+    public static function statusLabels(): array
+    {
+        return [
+            self::STATUS_DRAFT => 'Draf',
+            self::STATUS_ACTIVE => 'Aktif',
+            self::STATUS_EXPIRED => 'Kedaluwarsa',
+            self::STATUS_REVOKED => 'Dicabut',
+        ];
+    }
+
+    public static function levelLabel(?string $level): string
+    {
+        return ucfirst((string) $level);
+    }
+
+    public function getStatusLabelAttribute(): string
+    {
+        return self::statusLabels()[$this->status] ?? ucfirst((string) $this->status);
+    }
+
+    public function getLevelLabelAttribute(): string
+    {
+        return self::levelLabel($this->level);
+    }
+
+    public function getHazardTypeLabelAttribute(): string
+    {
+        return DisasterReport::disasterTypeLabel($this->hazard_type);
+    }
+
+    /**
+     * Kelas warna tingkat peringatan untuk tampilan warga: [latar, garis tepi, lencana].
+     *
+     * @return array{0: string, 1: string, 2: string}
+     */
+    public function getLevelToneAttribute(): array
+    {
+        return match ($this->level) {
+            'awas' => ['bg-red-50', 'border-red-700', 'bg-red-700 text-white'],
+            'siaga' => ['bg-orange-50', 'border-orange-600', 'bg-orange-600 text-white'],
+            default => ['bg-yellow-50', 'border-yellow-500', 'bg-yellow-400 text-yellow-950'],
+        };
+    }
+
     public static function levelRank(string $level): int
     {
         return (int) array_search($level, self::LEVELS, true);

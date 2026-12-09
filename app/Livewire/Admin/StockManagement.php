@@ -368,8 +368,14 @@ class StockManagement extends Component
      */
     public function openHistoryModal(int $stockId): void
     {
+        $stock = Stock::withTrashed()->with(['shelter', 'item', 'movements.creator'])->findOrFail($stockId);
+
+        if (Auth::user()->isKoordinator() && $stock->shelter->coordinator_id !== Auth::id()) {
+            abort(403, 'Anda tidak berwenang melihat riwayat stok di posko ini.');
+        }
+
         $this->historyStockId = $stockId;
-        $this->historyStock = Stock::withTrashed()->with(['shelter', 'item', 'movements.creator'])->findOrFail($stockId);
+        $this->historyStock = $stock;
         $this->showHistoryModal = true;
     }
 

@@ -46,6 +46,7 @@ class AidNeedController extends Controller
                 fn (Builder $query) => $query->where('status', $request->string('status')->toString())
             )
             ->orderByRaw("CASE WHEN priority = 'mendesak' THEN 1 WHEN priority = 'tinggi' THEN 2 ELSE 3 END")
+            ->orderByRaw('deadline IS NULL')
             ->orderBy('deadline')
             ->latest()
             ->paginate(10)
@@ -67,6 +68,7 @@ class AidNeedController extends Controller
         $needs = $this->filteredQuery($request)
             ->where('status', 'terbuka')
             ->orderByRaw("CASE WHEN priority = 'mendesak' THEN 1 WHEN priority = 'tinggi' THEN 2 ELSE 3 END")
+            ->orderByRaw('deadline IS NULL')
             ->orderBy('deadline')
             ->latest()
             ->paginate(12)
@@ -119,6 +121,7 @@ class AidNeedController extends Controller
     public function update(UpdateAidNeedRequest $request, AidNeed $aidNeed)
     {
         Gate::authorize('update', $aidNeed);
+        abort_unless($aidNeed->status === 'terbuka', 403, 'Kebutuhan yang sudah ditutup atau terpenuhi tidak dapat diubah.');
 
         $aidNeed->update($request->validated());
 
