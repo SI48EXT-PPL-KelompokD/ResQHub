@@ -29,7 +29,10 @@ use App\Livewire\Warning\PublicWarning;
 use App\Livewire\Warning\ShowWarning;
 use App\Livewire\Warning\WarningForm;
 use App\Livewire\Warning\WarningList;
+use App\Http\Controllers\Donor\DonationAccountController as DonorDonationAccountController;
+use App\Http\Controllers\Donor\FundDonationController;
 use App\Http\Controllers\Donor\GoodsDonationController;
+use App\Http\Controllers\Admin\FundDonationVerificationController;
 use App\Livewire\Admin\DonationAccountManagement;
 use App\Livewire\Volunteer\TaskManager;
 use App\Livewire\Volunteer\VolunteerDirectory;
@@ -125,6 +128,16 @@ Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () 
         ->middleware('role:admin')
         ->name('donation-accounts');
 
+    // Modul E: Verifikasi Donasi Dana (PBI-15) untuk Admin Pusdalops
+    Route::middleware('role:admin')->group(function () {
+        Route::get('/fund-donations', [FundDonationVerificationController::class, 'index'])
+            ->name('fund-donations.index');
+        Route::get('/fund-donations/{fundDonation}', [FundDonationVerificationController::class, 'show'])
+            ->name('fund-donations.show');
+        Route::patch('/fund-donations/{fundDonation}/verify', [FundDonationVerificationController::class, 'verify'])
+            ->name('fund-donations.verify');
+    });
+
     // Modul D: Katalog barang (PBI-10) dan kebutuhan posko (PBI-11)
     Route::get('/items/create', [ItemController::class, 'create'])->name('items.create');
     Route::get('/items', [ItemController::class, 'index'])->name('items.index');
@@ -159,11 +172,23 @@ Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () 
     });
 });
 
-// Donatur: janji donasi barang (PBI-13)
+// Donatur: janji donasi barang (PBI-13), rekening aktif (PBI-14) & donasi dana (PBI-15)
 Route::middleware(['auth', 'role:donatur'])->prefix('donor')->name('donor.')->group(function () {
+    Route::get('donation-accounts', [DonorDonationAccountController::class, 'index'])
+        ->name('donation-accounts.index');
     Route::resource('goods-donations', GoodsDonationController::class)
         ->parameters(['goods-donations' => 'goodsDonation']);
+    Route::resource('fund-donations', FundDonationController::class)
+        ->parameters(['fund-donations' => 'fundDonation']);
 });
+
+// Bukti transfer donasi dana (privat, otorisasi Policy: pemilik atau admin) & ringkasan total dana kejadian
+Route::middleware(['auth'])->group(function () {
+    Route::get('/fund-donations/{fundDonation}/proof', [FundDonationController::class, 'proof'])
+        ->name('fund-donations.proof');
+});
+Route::get('/events/{disasterEvent}/fund-summary', [FundDonationController::class, 'eventSummary'])
+    ->name('events.fund-summary');
 
 // Papan kebutuhan publik (PBI-11)
 Route::get('/needs', [AidNeedController::class, 'publicIndex'])->name('needs.public');
