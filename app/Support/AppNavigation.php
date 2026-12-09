@@ -136,6 +136,7 @@ class AppNavigation
         return [
             self::section('Donasi', [
                 self::link('Donasi Barang Saya', 'donor.goods-donations.index', 'gift', ['donor.goods-donations.*']),
+                self::link('Rekening Donasi', 'donor.donation-accounts.index', 'card', ['donor.donation-accounts.*']),
                 self::link('Donasi Dana', 'donor.fund-donations.index', 'wallet', ['donor.fund-donations.*']),
             ]),
             self::section('Informasi', [

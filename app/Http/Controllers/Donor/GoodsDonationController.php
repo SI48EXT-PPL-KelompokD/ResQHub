@@ -47,7 +47,7 @@ class GoodsDonationController
         return view('donor.goods-donations.create', [
             'need' => $need,
             'info' => $this->needInfo($need),
-            'remaining' => max(0, $need->qty_needed - $need->qty_pledged),
+            'remaining' => max(0, $need->qty_needed - $need->qty_fulfilled - $need->qty_pledged),
         ]);
     }
 
@@ -91,7 +91,7 @@ class GoodsDonationController
             'donation' => $goodsDonation,
             'need' => $need,
             'info' => $this->needInfo($need),
-            'remaining' => max(0, $need->qty_needed - $need->qty_pledged + $goodsDonation->quantity),
+            'remaining' => max(0, $need->qty_needed - $need->qty_fulfilled - $need->qty_pledged + $goodsDonation->quantity),
         ]);
     }
 

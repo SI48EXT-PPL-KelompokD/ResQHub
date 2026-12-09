@@ -25,6 +25,7 @@ use App\Livewire\Warning\PublicWarning;
 use App\Livewire\Warning\ShowWarning;
 use App\Livewire\Warning\WarningForm;
 use App\Livewire\Warning\WarningList;
+use App\Http\Controllers\Donor\DonationAccountController as DonorDonationAccountController;
 use App\Http\Controllers\Donor\FundDonationController;
 use App\Http\Controllers\Donor\GoodsDonationController;
 use App\Http\Controllers\Admin\FundDonationVerificationController;
@@ -147,8 +148,10 @@ Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () 
     });
 });
 
-// Donatur: janji donasi barang (PBI-13) & donasi dana (PBI-15)
+// Donatur: janji donasi barang (PBI-13), rekening aktif (PBI-14) & donasi dana (PBI-15)
 Route::middleware(['auth', 'role:donatur'])->prefix('donor')->name('donor.')->group(function () {
+    Route::get('donation-accounts', [DonorDonationAccountController::class, 'index'])
+        ->name('donation-accounts.index');
     Route::resource('goods-donations', GoodsDonationController::class)
         ->parameters(['goods-donations' => 'goodsDonation']);
     Route::resource('fund-donations', FundDonationController::class)
