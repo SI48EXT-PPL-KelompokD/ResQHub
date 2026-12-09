@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use App\Notifications\SosStatusUpdatedNotification;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Validation\ValidationException;
 
 class SosRequest extends Model
 {
@@ -153,6 +156,60 @@ class SosRequest extends Model
             self::STATUS_HANDLED => [self::STATUS_COMPLETED],
             default => [],
         };
+    }
+
+    public function transitionTo(string $status, User $actor): void
+    {
+        if (! in_array($status, $this->nextStatusesForCoordinator(), true)) {
+            throw ValidationException::withMessages([
+                'status' => 'Status SOS '.$this->status_label.' tidak dapat diubah menjadi '
+                    .(self::statusLabels()[$status] ?? $status).'.',
+            ]);
+        }
+
+        $previous = $this->status;
+        $this->update(['status' => $status]);
+        ActivityLog::record($actor->id, $this, 'sos_status_diubah', ['from' => $previous, 'to' => $status]);
+        $this->requester?->notify(new SosStatusUpdatedNotification($this));
+    }
+
+    /**
+     * AC 2: urutan daftar koordinator berdasarkan urgensi lalu waktu.
+     * Baru → Ditangani → Selesai, ada kelompok rentan lebih dulu, Medis → Evakuasi → Pangan/Air,
+     * jumlah orang terbanyak, lalu yang paling lama menunggu.
+     */
+    public function scopeOrderByUrgency($query)
+    {
+        return $query
+            ->orderByRaw("CASE status WHEN 'baru' THEN 0 WHEN 'ditangani' THEN 1 WHEN 'selesai' THEN 2 ELSE 3 END")
+            ->orderByDesc('has_vulnerable')
+            ->orderByRaw("CASE help_type WHEN 'medis' THEN 0 WHEN 'evakuasi' THEN 1 ELSE 2 END")
+            ->orderByDesc('people_count')
+            ->orderBy('created_at')
+            ->orderBy('id');
+    }
+
+    /**
+     * SOS yang menjadi tanggung jawab koordinator: kejadian yang posko-nya ia kelola,
+     * SOS tanpa kejadian, atau kejadian yang belum memiliki posko (belum ada koordinator).
+     * Harus sama dengan SosRequestPolicy::coordinates().
+     */
+    public function scopeForCoordinator(Builder $query, User $coordinator): Builder
+    {
+        if ($coordinator->isAdmin()) {
+            return $query;
+        }
+        if (! $coordinator->isKoordinator()) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        $eventIds = $coordinator->managedShelters()->select('disaster_event_id');
+
+        return $query->where(function ($q) use ($eventIds) {
+            $q->whereNull('disaster_event_id')
+                ->orWhereIn('disaster_event_id', $eventIds)
+                ->orWhereNotIn('disaster_event_id', Shelter::query()->select('disaster_event_id'));
+        });
     }
 
     public function scopeOwnedBy($query, int $userId)

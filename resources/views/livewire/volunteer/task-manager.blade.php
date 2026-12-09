@@ -230,7 +230,7 @@
                                     <option value="">Tanpa SOS</option>
                                     @foreach ($sosOptions as $sos)
                                         <option value="{{ $sos->id }}">
-                                            SOS #{{ str_pad($sos->id, 2, '0', STR_PAD_LEFT) }} &middot; {{ $sos->requester_name }} &middot; {{ $sos->people_count }} orang
+                                            SOS #{{ str_pad($sos->id, 2, '0', STR_PAD_LEFT) }} &middot; {{ $sos->requester->name }} &middot; {{ $sos->people_count }} orang
                                         </option>
                                     @endforeach
                                 </select>

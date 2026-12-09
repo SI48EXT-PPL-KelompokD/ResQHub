@@ -1,23 +1,32 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Admin\AidNeedController;
+use App\Http\Controllers\Admin\AidPackageController;
+use App\Http\Controllers\Admin\FundDonationVerificationController;
+use App\Http\Controllers\Admin\ItemController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordResetController;
-use App\Http\Controllers\HomeController;
+use App\Http\Controllers\Donor\DonationAccountController as DonorDonationAccountController;
+use App\Http\Controllers\Donor\FundDonationController;
+use App\Http\Controllers\Donor\GoodsDonationController;
 use App\Http\Controllers\HealthCheckController;
+use App\Http\Controllers\HomeController;
 use App\Http\Controllers\MedicalReferralController;
 use App\Http\Controllers\RefugeeController;
-use App\Http\Controllers\Admin\AidNeedController;
-use App\Http\Controllers\Admin\ItemController;
-use App\Http\Controllers\Admin\AidPackageController;
-use App\Livewire\Auth\Register;
+use App\Http\Controllers\SosRequestController;
+use App\Livewire\Admin\AidNeedForm;
+use App\Livewire\Admin\AssemblyPointManagement;
 use App\Livewire\Admin\Dashboard;
+use App\Livewire\Admin\DistributionManagement;
+use App\Livewire\Admin\DonationAccountManagement;
+use App\Livewire\Admin\DonationReceiptManagement;
 use App\Livewire\Admin\HealthCheckManagement;
 use App\Livewire\Admin\MedicalReferralManagement;
 use App\Livewire\Admin\RefugeeManagement;
-use App\Livewire\Admin\UserManagement;
-use App\Livewire\Admin\AssemblyPointManagement;
 use App\Livewire\Admin\ShelterManagement;
+use App\Livewire\Admin\StockManagement;
+use App\Livewire\Admin\UserManagement;
+use App\Livewire\Auth\Register;
 use App\Livewire\Public\ShelterSearch;
 use App\Livewire\Report\CreateReport;
 use App\Livewire\Report\EditReport;
@@ -25,22 +34,14 @@ use App\Livewire\Report\MyReports;
 use App\Livewire\Report\ShowReport;
 use App\Livewire\Report\VerificationQueue;
 use App\Livewire\Report\VerifyReport;
+use App\Livewire\Volunteer\TaskManager;
+use App\Livewire\Volunteer\VolunteerDirectory;
 use App\Livewire\Warning\ActiveWarnings;
 use App\Livewire\Warning\PublicWarning;
 use App\Livewire\Warning\ShowWarning;
 use App\Livewire\Warning\WarningForm;
 use App\Livewire\Warning\WarningList;
-use App\Http\Controllers\Donor\DonationAccountController as DonorDonationAccountController;
-use App\Http\Controllers\Donor\FundDonationController;
-use App\Http\Controllers\Donor\GoodsDonationController;
-use App\Http\Controllers\Admin\FundDonationVerificationController;
-use App\Livewire\Admin\DonationAccountManagement;
-use App\Livewire\Volunteer\TaskManager;
-use App\Livewire\Volunteer\VolunteerDirectory;
-use App\Livewire\Admin\StockManagement;
-use App\Livewire\Admin\AidNeedForm;
-use App\Livewire\Admin\DonationReceiptManagement;
-use App\Livewire\Admin\DistributionManagement;
+use Illuminate\Support\Facades\Route;
 
 // Rute Publik (Warga & Pengunjung) - PBI-04 Pencarian Posko Terdekat (Haversine)
 Route::get('/posko', ShelterSearch::class)->name('public.shelters');
@@ -68,6 +69,12 @@ Route::post('/logout', [LoginController::class, 'logout'])->name('logout');
 // Group Terotentikasi
 Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/dashboard', Dashboard::class)->name('dashboard');
+    Route::resource('sos', SosRequestController::class)
+        ->parameters(['sos' => 'sos'])
+        ->middleware('role:warga,koordinator,admin')
+        ->middlewareFor(['create', 'store', 'edit', 'update', 'destroy'], 'role:warga');
+    Route::patch('/sos/{sos}/status', [SosRequestController::class, 'updateStatus'])
+        ->middleware('role:koordinator')->name('sos.status');
     Route::get('/users', UserManagement::class)->middleware('role:admin')->name('users');
     Route::get('/shelters', ShelterManagement::class)->middleware('role:admin,koordinator')->name('shelters');
     Route::get('/assembly-points', AssemblyPointManagement::class)->middleware('role:koordinator')->name('assembly-points');
@@ -125,7 +132,7 @@ Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () 
         Route::get('/peringatan-dini/{warning}/ubah', WarningForm::class)->name('warnings.edit');
     });
 
-    //Donation Accounts
+    // Donation Accounts
     Route::get('/donation-accounts', DonationAccountManagement::class)
         ->middleware('role:admin')
         ->name('donation-accounts');
