@@ -55,6 +55,11 @@ jobs:
           docker compose run --rm -T --no-deps web php artisan migrate --force --no-interaction
           docker compose up -d --wait --wait-timeout 180
           docker compose exec -T web curl -fsS -o /dev/null http://127.0.0.1:8080/login
+          docker compose exec -T web sh -ec '
+            cp database/seeders/fixtures/report.jpg storage/app/public/ci-report.jpg
+            curl -fsS http://127.0.0.1:8080/storage/ci-report.jpg -o /tmp/ci-served.jpg
+            cmp database/seeders/fixtures/report.jpg /tmp/ci-served.jpg
+          '
 
   deploy:
     needs: build
