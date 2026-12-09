@@ -118,6 +118,27 @@ class AidPackageTest extends TestCase
         $this->assertDatabaseMissing('aid_package_items', ['aid_package_id' => $package->id, 'item_id' => $newItem->id]);
     }
 
+    public function test_package_target_count_comes_from_active_refugees_in_shelter(): void
+    {
+        $coordinator = $this->coordinator();
+        $shelterId = $this->shelter($coordinator);
+        $package = $this->package($coordinator);
+        $package->update(['target' => 'jiwa']);
+
+        DB::table('refugees')->insert([
+            ['shelter_id' => $shelterId, 'head_name' => 'Keluarga A', 'members' => 4, 'infants' => 1, 'elderly' => 0, 'pregnant' => 0, 'disabled' => 0, 'status' => 'di_posko', 'checked_in_at' => now(), 'created_at' => now(), 'updated_at' => now()],
+            ['shelter_id' => $shelterId, 'head_name' => 'Keluarga B', 'members' => 3, 'infants' => 0, 'elderly' => 1, 'pregnant' => 0, 'disabled' => 0, 'status' => 'di_posko', 'checked_in_at' => now(), 'created_at' => now(), 'updated_at' => now()],
+            ['shelter_id' => $shelterId, 'head_name' => 'Keluarga C', 'members' => 5, 'infants' => 0, 'elderly' => 0, 'pregnant' => 0, 'disabled' => 0, 'status' => 'pulang', 'checked_in_at' => now(), 'created_at' => now(), 'updated_at' => now()],
+        ]);
+
+        $this->assertSame(7, $package->targetCountForShelter($shelterId));
+
+        $this->actingAs($coordinator)
+            ->get(route('admin.packages.show', [$package, 'shelter_id' => $shelterId]))
+            ->assertOk()
+            ->assertViewHas('targetCount', 7);
+    }
+
     private function coordinator(): User
     {
         return User::factory()->create(['role' => 'koordinator']);

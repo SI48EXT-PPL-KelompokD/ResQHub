@@ -78,6 +78,24 @@ class AidPackage extends Model
         ])->values()->all();
     }
 
+    /**
+     * Jumlah sasaran di posko sesuai jenis paket: jumlah keluarga, jiwa, balita, atau lansia yang masih aktif.
+     */
+    public function targetCountForShelter(int $shelterId): int
+    {
+        $active = fn () => Refugee::query()
+            ->where('shelter_id', $shelterId)
+            ->whereIn('status', ['di_posko', 'pindah']);
+
+        return match ($this->target) {
+            'keluarga' => $active()->count(),
+            'jiwa' => (int) $active()->sum('members'),
+            'balita' => (int) $active()->sum('infants'),
+            'lansia' => (int) $active()->sum('elderly'),
+            default => 0,
+        };
+    }
+
     public function getTargetLabelAttribute(): string
     {
         return [

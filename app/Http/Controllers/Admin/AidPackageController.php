@@ -7,6 +7,7 @@ use App\Http\Requests\StoreAidPackageRequest;
 use App\Http\Requests\UpdateAidPackageRequest;
 use App\Models\AidPackage;
 use App\Models\Item;
+use App\Models\Shelter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -70,13 +71,27 @@ class AidPackageController extends Controller
     {
         Gate::authorize('view', $aidPackage);
 
-        $targetCount = max(1, $request->integer('target_count', 1));
+        $shelters = Shelter::query()
+            ->when(! $request->user()->isAdmin(), fn ($query) => $query->where('coordinator_id', $request->user()->id))
+            ->orderBy('name')
+            ->get();
+
+        $selectedShelter = $request->filled('shelter_id')
+            ? $shelters->firstWhere('id', $request->integer('shelter_id'))
+            : null;
+
+        $targetCount = $selectedShelter
+            ? $aidPackage->targetCountForShelter($selectedShelter->id)
+            : max(1, $request->integer('target_count', 1));
+
         $aidPackage->load(['packageItems.item', 'createdBy'])->loadCount('distributions');
 
         return view('admin.packages.show', [
             'package' => $aidPackage,
             'targetCount' => $targetCount,
             'requirements' => $aidPackage->requirementsFor($targetCount),
+            'shelters' => $shelters,
+            'selectedShelter' => $selectedShelter,
         ]);
     }
 
