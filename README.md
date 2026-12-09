@@ -67,6 +67,36 @@ graph TD
 
 ---
 
+## 🚨 Modul A — Laporan Kejadian & Darurat
+
+Penanggung jawab: **Ivan Tanjaya Sutrisna**. Modul ini menjadi pintu masuk informasi darurat dari warga dan peringatan resmi dari Admin Pusdalops.
+
+| PBI | Fitur | Peran | Halaman |
+| :--- | :--- | :--- | :--- |
+| **PBI-01** | Laporan kejadian bencana: jenis, waktu, titik peta dengan alamat otomatis, maksimal 3 foto, lalu verifikasi Admin (terima ke kejadian yang ada atau kejadian baru, atau tolak dengan alasan) | Warga, Admin | `/admin/laporan`, `/admin/verifikasi-laporan` |
+| **PBI-02** | Peringatan dini: tingkat Waspada/Siaga/Awas, minimal satu kabupaten/kota sasaran dengan radius peta opsional, draf atau terbit, riwayat pembaruan, cabut dengan alasan, kedaluwarsa otomatis | Admin, Warga, Publik | `/admin/peringatan-dini`, `/peringatan` |
+| **PBI-03** | Permintaan bantuan darurat (SOS): form singkat dengan GPS, terhubung otomatis ke kejadian aktif terdekat, antrean koordinator urut urgensi, status Baru → Ditangani → Selesai, batal dengan alasan | Warga, Koordinator, Admin (lihat) | `/admin/sos` |
+
+**Aturan bisnis penting**
+- Laporan hanya dapat diubah atau dihapus selama berstatus *Menunggu Verifikasi*.
+- Notifikasi peringatan dikirim ke warga yang terdaftar di kabupaten/kota sasaran. Kenaikan tingkat dan pencabutan mengirim notifikasi ulang.
+- SOS baru memberi notifikasi ke koordinator posko pada kejadian terkait. Perubahan status memberi notifikasi ke pemohon.
+- Urutan urgensi SOS: status, ada kelompok rentan, jenis bantuan (Medis → Evakuasi → Pangan/Air), jumlah orang, lalu waktu tunggu.
+- Peringatan yang melewati masa berlaku ditandai kedaluwarsa oleh scheduler `warnings:expire` (setiap 5 menit, jalankan `php artisan schedule:work` saat pengembangan).
+
+**Alur demo singkat** (kata sandi akun seeder: `password`)
+1. `warga.nurul@resqhub.id` mengirim SOS dari menu **SOS Saya** dengan tombol *Gunakan lokasi saya*.
+2. `koordinator.budi@resqhub.id` membuka **SOS Masuk**, mengubah status menjadi *Ditangani*, lalu *Buat tugas relawan*.
+3. `warga.nurul@resqhub.id` melihat status dan riwayat penanganan pada detail SOS.
+4. `admin@resqhub.id` memverifikasi laporan kejadian dan menerbitkan peringatan dini.
+
+**Pengujian Modul A**
+```bash
+php artisan test --filter='DisasterReport|EarlyWarning|Sos'
+```
+
+---
+
 ## 💻 Tech Stack & Tools
 
 | Komponen | Teknologi |
