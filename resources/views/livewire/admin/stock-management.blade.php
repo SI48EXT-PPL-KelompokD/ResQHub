@@ -59,6 +59,16 @@
                 </svg>
                 <span>Penerimaan Donasi</span>
             </a>
+            <a 
+                href="{{ route('admin.distributions.index') }}"
+                wire:navigate
+                class="inline-flex items-center space-x-2 px-3.5 py-2.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-xl text-xs sm:text-sm font-semibold transition duration-150"
+            >
+                <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4" />
+                </svg>
+                <span>Penyaluran</span>
+            </a>
             <button 
                 wire:click="openIncomingModal"
                 class="inline-flex items-center space-x-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs sm:text-sm font-semibold shadow-xs shadow-blue-500/20 transition duration-150 active:scale-95 cursor-pointer"
