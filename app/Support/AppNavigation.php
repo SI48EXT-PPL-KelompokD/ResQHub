@@ -73,7 +73,7 @@ class AppNavigation
         return [
             self::section('Posko', [
                 self::link('Posko Saya', 'admin.shelters', 'building', ['admin.shelters*']),
-                self::soon('Titik Kumpul', 'pin'),
+                self::link('Titik Kumpul', 'admin.assembly-points', 'pin', ['admin.assembly-points*']),
                 self::link('Pengungsi', 'admin.refugees', 'users', ['admin.refugees*']),
                 self::link('Pemeriksaan', 'admin.health-checks', 'heart', ['admin.health-checks*']),
                 self::link('Rujukan Medis', 'admin.medical-referrals', 'cross', ['admin.medical-referrals*']),
