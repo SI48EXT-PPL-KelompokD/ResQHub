@@ -29,6 +29,7 @@ use App\Http\Controllers\Donor\GoodsDonationController;
 use App\Livewire\Admin\DonationAccountManagement;
 use App\Http\Controllers\Admin\ItemController;
 use App\Livewire\Volunteer\TaskManager;
+use App\Livewire\Volunteer\VolunteerDirectory;
 use App\Livewire\Admin\StockManagement;
 use App\Livewire\Admin\AidNeedForm;
 use App\Livewire\Admin\DonationReceiptManagement;
@@ -129,6 +130,11 @@ Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () 
 
     // Modul G: Tugas relawan (PBI-20)
     Route::get('/tasks', TaskManager::class)->name('tasks');
+
+    // Modul G: Daftar relawan untuk koordinator (PBI-19)
+    Route::get('/volunteers', VolunteerDirectory::class)
+        ->middleware('role:admin,koordinator')
+        ->name('volunteers');
 
     // Modul F: Stok Logistik (PBI-16), Penerimaan Donasi (PBI-17), & Penyaluran Bantuan (PBI-18)
     Route::middleware(['role:admin,koordinator'])->group(function () {

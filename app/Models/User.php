@@ -179,7 +179,7 @@ class User extends Authenticatable
             'modul_d' => in_array($this->role, ['koordinator', 'nakes', 'donatur']),
             'modul_e' => in_array($this->role, ['donatur']),
             'modul_f' => in_array($this->role, ['koordinator']),
-            'modul_g' => in_array($this->role, ['koordinator', 'relawan']),
+            'modul_g' => in_array($this->role, ['koordinator', 'relawan', 'nakes']),
             'users'   => false,
             default   => false,
         };

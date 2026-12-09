@@ -48,6 +48,7 @@ class AppNavigation
                 self::link('Pengungsi', 'admin.refugees', 'users', ['admin.refugees*']),
                 self::link('Pemeriksaan', 'admin.health-checks', 'heart', ['admin.health-checks*']),
                 self::link('Tugas Relawan', 'admin.tasks', 'clipboard', ['admin.tasks']),
+                self::link('Daftar Relawan', 'admin.volunteers', 'users', ['admin.volunteers']),
             ]),
             self::section('Logistik dan Donasi', [
                 self::link('Katalog Barang', 'admin.items.index', 'box', ['admin.items.*']),
@@ -83,6 +84,7 @@ class AppNavigation
             self::section('Tanggap Darurat', [
                 self::soon('SOS Masuk', 'alert'),
                 self::link('Tugas Relawan', 'admin.tasks', 'clipboard', ['admin.tasks']),
+                self::link('Daftar Relawan', 'admin.volunteers', 'users', ['admin.volunteers']),
             ]),
         ];
     }
@@ -96,7 +98,7 @@ class AppNavigation
                 self::soon('Rujukan Medis', 'cross'),
             ]),
             self::section('Penugasan', [
-                self::soon('Tugas Saya', 'clipboard'),
+                self::link('Tugas Saya', 'admin.tasks', 'clipboard', ['admin.tasks']),
                 self::soon('Laporan Tugas', 'document'),
             ]),
         ];
