@@ -110,6 +110,17 @@ class AssemblyPoint extends Model
         return $query->where('status', 'aktif');
     }
 
+    /**
+     * Jarak Haversine (km) dari titik ini ke koordinat tertentu.
+     */
+    public function distanceTo(float $lat, float $lng): float
+    {
+        $a = sin(deg2rad($lat - $this->lat) / 2) ** 2
+            + cos(deg2rad($this->lat)) * cos(deg2rad($lat)) * sin(deg2rad($lng - $this->lng) / 2) ** 2;
+
+        return 6371 * 2 * asin(min(1.0, sqrt($a)));
+    }
+
     public function getPlaceTypeLabelAttribute(): string
     {
         return self::PLACE_TYPES[$this->place_type] ?? $this->place_type;

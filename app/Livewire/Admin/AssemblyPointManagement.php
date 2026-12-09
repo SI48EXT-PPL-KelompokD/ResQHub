@@ -3,6 +3,7 @@
 namespace App\Livewire\Admin;
 
 use App\Http\Requests\AssemblyPoint\StoreAssemblyPointRequest;
+use App\Http\Requests\AssemblyPoint\UpdateAssemblyPointRequest;
 use App\Models\ActivityLog;
 use App\Models\AssemblyPoint;
 use App\Models\DisasterEvent;
@@ -22,6 +23,12 @@ class AssemblyPointManagement extends Component
     use WithPagination;
 
     public bool $showCreateModal = false;
+
+    public ?int $editingId = null;
+
+    public ?int $deletingId = null;
+
+    public string $status = 'aktif';
 
     public $disaster_event_id = '';
 
@@ -57,6 +64,95 @@ class AssemblyPointManagement extends Component
         $this->showCreateModal = true;
     }
 
+    public function openEditModal(int $id): void
+    {
+        $point = AssemblyPoint::findOrFail($id);
+        $this->authorize('update', $point);
+
+        $this->resetValidation();
+        $this->editingId = $point->id;
+        $this->disaster_event_id = $point->disaster_event_id;
+        $this->shelter_id = $point->shelter_id !== null ? (string) $point->shelter_id : null;
+        $this->name = $point->name;
+        $this->place_type = $point->place_type;
+        $this->lat = $point->lat;
+        $this->lng = $point->lng;
+        $this->capacity = $point->capacity;
+        $this->access_note = (string) $point->access_note;
+        $this->status = $point->status;
+        $this->showCreateModal = true;
+    }
+
+    public function update(): void
+    {
+        $point = AssemblyPoint::findOrFail($this->editingId);
+        $this->authorize('update', $point);
+
+        $request = new UpdateAssemblyPointRequest;
+        $request->merge($this->formData() + ['status' => $this->status]);
+
+        $data = $this->validate($request->rules(), $request->messages());
+
+        $point->fill([
+            'disaster_event_id' => $data['disaster_event_id'],
+            'shelter_id' => $data['shelter_id'] ?: null,
+            'name' => trim($data['name']),
+            'place_type' => $data['place_type'],
+            'lat' => (float) $data['lat'],
+            'lng' => (float) $data['lng'],
+            'capacity' => (int) $data['capacity'],
+            'status' => $data['status'],
+            'access_note' => trim((string) $data['access_note']) ?: null,
+        ]);
+
+        $changed = array_keys($point->getDirty());
+        $point->save();
+
+        if ($changed !== []) {
+            ActivityLog::record(auth()->id(), $point, 'titik_kumpul_diubah', [
+                'name' => $point->name,
+                'status' => $point->status,
+                'changed' => $changed,
+            ]);
+        }
+
+        $this->closeCreateModal();
+        $this->notification = [
+            'type' => 'success',
+            'message' => "Titik kumpul '{$point->name}' berhasil diperbarui.",
+        ];
+    }
+
+    public function confirmDelete(int $id): void
+    {
+        $this->authorize('delete', AssemblyPoint::findOrFail($id));
+        $this->deletingId = $id;
+    }
+
+    public function cancelDelete(): void
+    {
+        $this->deletingId = null;
+    }
+
+    public function delete(): void
+    {
+        $point = AssemblyPoint::findOrFail($this->deletingId);
+        $this->authorize('delete', $point);
+
+        ActivityLog::record(auth()->id(), $point, 'titik_kumpul_dihapus', [
+            'disaster_event_id' => $point->disaster_event_id,
+            'name' => $point->name,
+        ]);
+        $point->delete();
+
+        $this->deletingId = null;
+        $this->resetPage();
+        $this->notification = [
+            'type' => 'success',
+            'message' => "Titik kumpul '{$point->name}' berhasil dihapus.",
+        ];
+    }
+
     public function closeCreateModal(): void
     {
         $this->showCreateModal = false;
@@ -66,7 +162,7 @@ class AssemblyPointManagement extends Component
 
     public function resetForm(): void
     {
-        $this->reset(['disaster_event_id', 'shelter_id', 'name', 'capacity', 'access_note']);
+        $this->reset(['editingId', 'status', 'disaster_event_id', 'shelter_id', 'name', 'capacity', 'access_note']);
         $this->place_type = 'lapangan';
         $this->lat = -6.9935000;
         $this->lng = 107.6250000;
@@ -149,6 +245,7 @@ class AssemblyPointManagement extends Component
             ->get(['id', 'name']);
 
         return view('livewire.admin.assembly-point-management', [
+            'deletingPoint' => $this->deletingId ? $points->firstWhere('id', $this->deletingId) : null,
             'points' => $points,
             'events' => DisasterEvent::active()->orderBy('name')->get(['id', 'name']),
             'shelterOptions' => $shelterOptions,

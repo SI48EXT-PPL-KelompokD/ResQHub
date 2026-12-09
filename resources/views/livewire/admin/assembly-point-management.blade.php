@@ -32,6 +32,7 @@
                     <th class="px-4 py-3">Kapasitas</th>
                     <th class="px-4 py-3">Posko Tujuan</th>
                     <th class="px-4 py-3">Status</th>
+                    <th class="px-4 py-3 text-right">Aksi</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
@@ -45,10 +46,14 @@
                         <td class="px-4 py-3">
                             <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold {{ $point->status === 'aktif' ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800' }}">{{ $point->status_label }}</span>
                         </td>
+                        <td class="whitespace-nowrap px-4 py-3 text-right">
+                            <button type="button" wire:click="openEditModal({{ $point->id }})" class="text-sm font-semibold text-brand-600 hover:text-brand-700">Ubah</button>
+                            <button type="button" wire:click="confirmDelete({{ $point->id }})" class="ml-3 text-sm font-semibold text-red-600 hover:text-red-700">Hapus</button>
+                        </td>
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="6" class="px-4 py-10 text-center text-slate-500">Belum ada titik kumpul. Klik "Tambah Titik Kumpul" untuk membuat yang pertama.</td>
+                        <td colspan="7" class="px-4 py-10 text-center text-slate-500">Belum ada titik kumpul. Klik "Tambah Titik Kumpul" untuk membuat yang pertama.</td>
                     </tr>
                 @endforelse
             </tbody>
@@ -66,8 +71,8 @@
         <div class="fixed inset-0 bg-slate-900/60" @click="open = false; $wire.closeCreateModal()" aria-hidden="true"></div>
 
         <div class="relative z-10 flex min-h-full items-center justify-center p-4">
-            <form wire:submit="store" class="w-full max-w-2xl space-y-4 rounded-2xl bg-white p-6 shadow-xl">
-                <h2 id="assembly-modal-title" class="text-lg font-bold text-slate-900">Tambah Titik Kumpul</h2>
+            <form wire:submit="{{ $editingId ? 'update' : 'store' }}" class="w-full max-w-2xl space-y-4 rounded-2xl bg-white p-6 shadow-xl">
+                <h2 id="assembly-modal-title" class="text-lg font-bold text-slate-900">{{ $editingId ? 'Ubah' : 'Tambah' }} Titik Kumpul</h2>
 
                 <div class="grid gap-4 sm:grid-cols-2">
                     <div>
@@ -114,6 +119,18 @@
                         @error('shelter_id') <p class="mt-1 text-xs text-red-600">{{ $message }}</p> @enderror
                     </div>
 
+                    @if ($editingId)
+                        <div class="sm:col-span-2">
+                            <label for="ap-status" class="mb-1 block text-sm font-medium text-slate-700">Status <span class="text-red-600">*</span></label>
+                            <select id="ap-status" wire:model="status" class="h-10 w-full rounded-md border border-slate-300 px-3 text-sm">
+                                @foreach (\App\Models\AssemblyPoint::STATUSES as $value => $label)
+                                    <option value="{{ $value }}">{{ $label }}</option>
+                                @endforeach
+                            </select>
+                            @error('status') <p class="mt-1 text-xs text-red-600">{{ $message }}</p> @enderror
+                        </div>
+                    @endif
+
                     <div class="sm:col-span-2">
                         <label for="ap-access" class="mb-1 block text-sm font-medium text-slate-700">Catatan akses (opsional)</label>
                         <input id="ap-access" type="text" wire:model="access_note" maxlength="255" placeholder="Contoh: masuk lewat gerbang barat, jalan beraspal" class="h-10 w-full rounded-md border border-slate-300 px-3 text-sm">
@@ -143,11 +160,27 @@
 
                 <div class="flex justify-end gap-3 pt-2">
                     <button type="button" @click="open = false; $wire.closeCreateModal()" class="h-10 rounded-md border border-slate-300 px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50">Batal</button>
-                    <button type="submit" wire:loading.attr="disabled" wire:target="store" class="h-10 rounded-md bg-brand-600 px-5 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-60">Simpan Titik Kumpul</button>
+                    <button type="submit" wire:loading.attr="disabled" wire:target="store, update" class="h-10 rounded-md bg-brand-600 px-5 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-60">{{ $editingId ? 'Simpan Perubahan' : 'Simpan Titik Kumpul' }}</button>
                 </div>
             </form>
         </div>
     </div>
+
+    <!-- Konfirmasi hapus titik kumpul -->
+    @if ($deletingPoint)
+        <div class="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="assembly-delete-title"
+             x-data @keydown.escape.window="$wire.cancelDelete()">
+            <div class="fixed inset-0 bg-slate-900/60" wire:click="cancelDelete" aria-hidden="true"></div>
+            <div class="relative z-10 w-full max-w-md space-y-4 rounded-2xl bg-white p-6 shadow-xl">
+                <h2 id="assembly-delete-title" class="text-lg font-bold text-slate-900">Hapus Titik Kumpul?</h2>
+                <p class="text-sm text-slate-600">Titik kumpul <strong>{{ $deletingPoint->name }}</strong> akan dihapus dan tidak lagi tampil di peta publik.</p>
+                <div class="flex justify-end gap-3">
+                    <button type="button" wire:click="cancelDelete" class="h-10 rounded-md border border-slate-300 px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50">Batal</button>
+                    <button type="button" wire:click="delete" wire:loading.attr="disabled" class="h-10 rounded-md bg-red-600 px-5 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60">Hapus</button>
+                </div>
+            </div>
+        </div>
+    @endif
 </div>
 
 @push('scripts')

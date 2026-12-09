@@ -2,9 +2,11 @@
 
 namespace App\Livewire\Public;
 
+use App\Models\AssemblyPoint;
 use App\Models\DisasterEvent;
 use App\Models\Shelter;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 use Livewire\Component;
 
 class ShelterSearch extends Component
@@ -96,6 +98,35 @@ class ShelterSearch extends Component
         }
     }
 
+    /**
+     * Titik kumpul kejadian aktif, diurutkan dari yang terdekat (PBI-06).
+     * Titik yang tidak aman disertai saran titik aman terdekat pada kejadian yang sama.
+     */
+    private function assemblyPoints(): Collection
+    {
+        $points = AssemblyPoint::visible()
+            ->with(['disasterEvent', 'shelter'])
+            ->when($this->disasterEventFilter !== '', fn (Builder $q) => $q->where('disaster_event_id', $this->disasterEventFilter))
+            ->get()
+            ->each(fn (AssemblyPoint $point) => $point->distance = $point->distanceTo($this->userLat, $this->userLng))
+            ->sortBy('distance')
+            ->values();
+
+        $points->each(function (AssemblyPoint $point) use ($points) {
+            $point->alternative = $point->status === 'aktif' ? null : $points
+                ->where('status', 'aktif')
+                ->where('disaster_event_id', $point->disaster_event_id)
+                ->sortBy(fn (AssemblyPoint $other) => $other->distanceTo($point->lat, $point->lng))
+                ->first();
+        });
+
+        if (is_numeric($this->radiusFilter)) {
+            return $points->where('distance', '<=', (float) $this->radiusFilter)->values();
+        }
+
+        return $points;
+    }
+
     public function render()
     {
         $query = Shelter::query()->with(['disasterEvent', 'coordinator', 'facilities']);
@@ -178,6 +209,23 @@ class ShelterSearch extends Component
         // Sinkronkan pin peta setiap kali hasil pencarian atau filter berubah
         $this->dispatch('shelter-markers-updated', markers: $mapMarkers->all());
 
+        $assemblyPoints = $this->assemblyPoints();
+
+        $assemblyMarkers = $assemblyPoints->map(fn (AssemblyPoint $point) => [
+            'id' => $point->id,
+            'name' => $point->name,
+            'lat' => $point->lat,
+            'lng' => $point->lng,
+            'safe' => $point->status === 'aktif',
+            'status_label' => $point->status_label,
+            'place_type' => $point->place_type_label,
+            'capacity' => $point->capacity,
+            'distance' => number_format($point->distance, 1, ',', '.').' km',
+            'shelter_name' => $point->shelter?->name,
+        ])->values();
+
+        $this->dispatch('assembly-markers-updated', markers: $assemblyMarkers->all());
+
         $activeEvents = DisasterEvent::active()->orderBy('name')->get();
 
         return view('livewire.public.shelter-search', [
@@ -185,6 +233,8 @@ class ShelterSearch extends Component
             'stats' => $stats,
             'mapMarkers' => $mapMarkers,
             'activeEvents' => $activeEvents,
+            'assemblyPoints' => $assemblyPoints,
+            'assemblyMarkers' => $assemblyMarkers,
         ])->layout('layouts.public');
     }
 }
