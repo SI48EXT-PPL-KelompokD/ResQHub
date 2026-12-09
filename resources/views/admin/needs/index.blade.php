@@ -50,9 +50,7 @@
                 <tbody class="divide-y divide-slate-100">
                     @forelse ($needs as $need)
                         @php
-                            $progress = $need->qty_needed > 0
-                                ? min(100, (int) round(($need->qty_fulfilled / $need->qty_needed) * 100))
-                                : 0;
+                            $progress = $need->progressPercent();
                         @endphp
                         <tr class="align-top">
                             <td class="px-5 py-4">
@@ -77,11 +75,12 @@
                             <td class="px-5 py-4">
                                 <div class="min-w-32">
                                     <div class="mb-1 flex items-center justify-between text-xs text-slate-500">
-                                        <span>{{ $progress }}%</span>
+                                        <span>{{ $progress['fulfilled'] + $progress['pledged'] }}%</span>
                                         <span>{{ number_format($need->remainingQuantity()) }} tersisa</span>
                                     </div>
-                                    <div class="h-2 rounded-full bg-slate-100">
-                                        <div class="h-2 rounded-full bg-blue-600" style="width: {{ $progress }}%"></div>
+                                    <div class="flex h-2 overflow-hidden rounded-full bg-slate-100">
+                                        <div class="h-2 bg-blue-600" style="width: {{ $progress['fulfilled'] }}%"></div>
+                                        <div class="h-2 bg-blue-300" style="width: {{ $progress['pledged'] }}%"></div>
                                     </div>
                                 </div>
                             </td>

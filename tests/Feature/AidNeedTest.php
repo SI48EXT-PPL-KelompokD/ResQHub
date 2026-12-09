@@ -263,6 +263,19 @@ class AidNeedTest extends TestCase
             ->assertSee('Papan Kebutuhan Bantuan');
     }
 
+    public function test_remaining_quantity_subtracts_both_pledged_and_fulfilled(): void
+    {
+        $coordinator = $this->coordinator();
+        $need = $this->need($coordinator, 'Gula', [
+            'qty_needed' => 100,
+            'qty_pledged' => 30,
+            'qty_fulfilled' => 40,
+        ]);
+
+        $this->assertSame(30, $need->remainingQuantity());
+        $this->assertSame(['fulfilled' => 40, 'pledged' => 30], $need->progressPercent());
+    }
+
     public function test_non_coordinator_cannot_access_management_pages(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
