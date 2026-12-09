@@ -100,11 +100,20 @@
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
             @foreach ($regencies as $regency)
-                <label class="flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 text-sm text-slate-700 hover:bg-slate-50 cursor-pointer">
+                <label wire:key="regency-{{ md5($regency) }}" class="flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 text-sm text-slate-700 hover:bg-slate-50 cursor-pointer">
                     <input type="checkbox" wire:model="target_regencies" value="{{ $regency }}" class="rounded border-slate-300 text-blue-600 focus:ring-blue-600">
                     <span>{{ $regency }}</span>
                 </label>
             @endforeach
+        </div>
+        <div>
+            <label for="newRegency" class="block text-xs font-semibold text-slate-600 mb-1">Kabupaten/kota lain</label>
+            <div class="flex gap-2">
+                <input id="newRegency" type="text" wire:model="newRegency" wire:keydown.enter.prevent="addRegency" maxlength="100" placeholder="Contoh: Kabupaten Subang, lalu tekan Enter" class="w-full px-3 py-2.5 text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-600">
+                <button type="button" wire:click="addRegency" class="shrink-0 px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-700 hover:bg-slate-50 transition">Tambah</button>
+            </div>
+            <p class="text-xs text-slate-500 mt-1">Wilayah baru langsung tercentang. Notifikasi hanya terkirim ke warga yang terdaftar dengan nama wilayah yang sama.</p>
+            @error('newRegency') <p class="text-xs text-red-600 mt-1">{{ $message }}</p> @enderror
         </div>
         @error('target_regencies') <p class="text-xs text-red-600">{{ $message }}</p> @enderror
         @error('target_regencies.*') <p class="text-xs text-red-600">{{ $message }}</p> @enderror
