@@ -146,7 +146,7 @@ Cloudflare Tunnel meneruskan hostname publik ke `http://resqhub-web:8080` melalu
 
 ### Operasi
 
-Di VPS, jalankan `cd ~/apps/resqhub && docker compose ps` untuk melihat layanan dan `docker compose logs --tail 50 web worker scheduler` untuk melihat log. Migrasi produksi menggunakan `migrate --force`. Seeder demo hanya digunakan saat pengembangan.
+Di VPS, jalankan `cd ~/apps/resqhub && docker compose ps` untuk melihat layanan dan `docker compose logs --tail 50 web worker scheduler` untuk melihat log. Deployment menjalankan migrasi. Pada instalasi demonstrasi dengan `APP_ENV=staging`, halaman login menampilkan enam peran demo. Isi data contoh sekali saat menyiapkan staging. Seeder bawaan memakai ID tetap dan ditujukan untuk database kosong.
 
 Setiap rilis menyimpan Compose beserta digest image di `releases/<commit>/<digest>/docker-compose.yml`. Jika pemeriksaan kesehatan gagal, skrip berusaha menjalankan image sebelumnya. Untuk kembali secara manual, pilih rilis yang kompatibel dengan skema database saat ini, lalu jalankan perintah berikut dari `~/apps/resqhub`. Cadangkan database dan unggahan sebelum perubahan skema yang memerlukan pemulihan data.
 

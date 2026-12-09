@@ -23,6 +23,41 @@ class AuthAndDashboardTest extends TestCase
         $response->assertSee('Masuk ke akun Anda');
     }
 
+    public function test_staging_login_displays_a_working_demo_account_for_each_role(): void
+    {
+        $this->app->instance('env', 'staging');
+
+        $response = $this->get('/login')->assertOk()->assertSeeText('Akun demo');
+        $accounts = [
+            'Admin' => 'admin@resqhub.id',
+            'Koordinator' => 'koordinator.budi@resqhub.id',
+            'Nakes' => 'nakes.hendra@resqhub.id',
+            'Relawan' => 'relawan.rian@resqhub.id',
+            'Donatur' => 'donatur.anisa@resqhub.id',
+            'Warga' => 'warga.ahmad@resqhub.id',
+        ];
+
+        foreach ($accounts as $role => $email) {
+            $response->assertSeeText($role)->assertSeeText($email);
+            $user = User::where('email', $email)->firstOrFail();
+            $this->assertSame(strtolower($role), $user->role);
+            $this->post('/login', [
+                '_token' => session()->token(),
+                'login' => $email,
+                'password' => 'password',
+            ])->assertRedirect();
+            $this->assertAuthenticatedAs($user);
+            $this->post('/logout', ['_token' => session()->token()])->assertRedirect();
+        }
+    }
+
+    public function test_production_login_hides_the_demo_account_selector(): void
+    {
+        $this->app->instance('env', 'production');
+
+        $this->get('/login')->assertOk()->assertDontSeeText('Akun demo')->assertDontSee('@resqhub.id');
+    }
+
     public function test_registration_screen_can_be_rendered(): void
     {
         $response = $this->get('/register');
