@@ -77,7 +77,7 @@ class AppNavigation
             self::section('Logistik', [
                 self::link('Kebutuhan', 'admin.needs.index', 'box', ['admin.needs.*']),
                 self::link('Stok Logistik', 'admin.stocks.index', 'chart', ['admin.stocks.*', 'admin.aid-needs.*']),
-                self::soon('Paket Bantuan', 'gift'),
+                self::link('Paket Bantuan', 'admin.packages.index', 'gift', ['admin.packages.*']),
                 self::link('Penerimaan Donasi', 'admin.donation-receipts.index', 'inbox', ['admin.donation-receipts.*']),
                 self::link('Penyaluran', 'admin.distributions.index', 'truck', ['admin.distributions.*']),
             ]),
