@@ -37,9 +37,10 @@ class Item extends Model
      */
     public function isInUse(): bool
     {
-        return $this->aidNeeds()->exists()
+        return $this->aidNeeds()->withTrashed()->exists()
             || $this->aidPackageItems()->exists()
-            || $this->stocks()->exists();
+            || $this->stocks()->withTrashed()->exists()
+            || $this->distributions()->exists();
     }
 
     public function scopeSearch(Builder $query, ?string $search): Builder
