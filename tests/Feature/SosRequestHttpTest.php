@@ -72,4 +72,56 @@ class SosRequestHttpTest extends TestCase
         $this->assertSame('ditangani', $sos->fresh()->status);
         $this->assertDatabaseMissing('activity_logs', ['subject_id' => $sos->id, 'action' => 'sos_dibatalkan']);
     }
+
+    public function test_warga_dapat_memfilter_membaca_dan_memperbarui_permintaannya(): void
+    {
+        $warga = User::factory()->create(['role' => 'warga']);
+        $sos = SosRequest::factory()->for($warga, 'requester')->create(['help_type' => 'medis']);
+        $pangan = SosRequest::factory()->for($warga, 'requester')->create(['help_type' => 'pangan']);
+        $milikOrangLain = SosRequest::factory()->create(['help_type' => 'medis']);
+
+        $this->actingAs($warga)->get(route('admin.sos.index', ['status' => 'baru', 'help_type' => 'medis']))
+            ->assertOk()->assertSee(route('admin.sos.show', $sos))
+            ->assertDontSee(route('admin.sos.show', $pangan))->assertDontSee(route('admin.sos.show', $milikOrangLain));
+        $this->get(route('admin.sos.show', $milikOrangLain))->assertForbidden();
+        $this->get(route('admin.sos.create'))->assertOk()->assertSeeText('Gunakan lokasi saya');
+        $this->get(route('admin.sos.edit', $sos))->assertOk()->assertSeeText('Simpan perubahan');
+
+        $this->put(route('admin.sos.update', $sos), [
+            'people_count' => 6, 'note' => 'Lokasi berkumpul di lapangan.',
+            'lat' => -6.912, 'lng' => 107.602,
+        ])->assertRedirect(route('admin.sos.show', $sos));
+
+        $this->assertDatabaseHas('sos_requests', ['id' => $sos->id, 'people_count' => 6, 'lat' => -6.912, 'lng' => 107.602]);
+        $this->get(route('admin.sos.show', $sos))->assertOk()
+            ->assertSeeText('Lokasi berkumpul di lapangan.')->assertSeeText('Data permintaan diperbarui');
+    }
+
+    public function test_form_menolak_tanpa_koordinat_dan_menampilkan_pesan_validasi(): void
+    {
+        $warga = User::factory()->create(['role' => 'warga']);
+        $url = route('admin.sos.create');
+        $response = $this->actingAs($warga)->from($url)->post(route('admin.sos.store'), [
+            'help_type' => 'evakuasi', 'people_count' => 1, 'has_vulnerable' => false,
+            'phone_number' => '081234567890',
+        ])->assertRedirect($url)->assertSessionHasErrors(['lat', 'lng']);
+
+        $cookie = $response->getCookie(config('session.cookie'));
+        $this->withCookie($cookie->getName(), $cookie->getValue())->get($url)
+            ->assertOk()->assertSeeText('Lokasi wajib ditentukan.')->assertSee('role="alert"', false);
+        $this->assertDatabaseCount('sos_requests', 0);
+    }
+
+    public function test_akses_halaman_sos_mengikuti_peran_dan_sesi_login(): void
+    {
+        $sos = SosRequest::factory()->create();
+        $this->get(route('admin.sos.index'))->assertRedirect(route('login'));
+        $this->actingAs(User::factory()->create(['role' => 'relawan']))
+            ->get(route('admin.sos.index'))->assertForbidden();
+
+        $this->actingAs(User::factory()->create(['role' => 'admin']))
+            ->get(route('admin.sos.show', $sos))->assertOk()->assertDontSeeText('Batalkan SOS');
+        $this->patch(route('admin.sos.status', $sos), ['status' => 'selesai'])->assertForbidden();
+        $this->assertSame('baru', $sos->fresh()->status);
+    }
 }
