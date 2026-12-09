@@ -230,8 +230,14 @@ class StockManagement extends Component
     public function openAdjustModal(int $stockId): void
     {
         $this->resetValidation();
+        $stock = Stock::with(['shelter', 'item'])->findOrFail($stockId);
+
+        if (! Auth::user()->canManageShelter((int) $stock->shelter_id)) {
+            abort(403, 'Anda tidak berwenang mengubah stok di posko ini.');
+        }
+
         $this->selectedStockId = $stockId;
-        $this->selectedStock = Stock::with(['shelter', 'item'])->findOrFail($stockId);
+        $this->selectedStock = $stock;
 
         $this->adjustNewQuantity = $this->selectedStock->quantity;
         $this->adjustMinThreshold = $this->selectedStock->min_threshold;
@@ -304,8 +310,14 @@ class StockManagement extends Component
      */
     public function openDeleteModal(int $stockId): void
     {
+        $stock = Stock::with(['shelter', 'item'])->findOrFail($stockId);
+
+        if (! Auth::user()->canManageShelter((int) $stock->shelter_id)) {
+            abort(403, 'Anda tidak berwenang menghapus stok di posko ini.');
+        }
+
         $this->deleteStockId = $stockId;
-        $this->deleteStock = Stock::with(['shelter', 'item'])->findOrFail($stockId);
+        $this->deleteStock = $stock;
 
         $this->deleteBlockReason = null;
 
@@ -368,8 +380,14 @@ class StockManagement extends Component
      */
     public function openHistoryModal(int $stockId): void
     {
+        $stock = Stock::withTrashed()->with(['shelter', 'item', 'movements.creator'])->findOrFail($stockId);
+
+        if (Auth::user()->isKoordinator() && $stock->shelter->coordinator_id !== Auth::id()) {
+            abort(403, 'Anda tidak berwenang melihat riwayat stok di posko ini.');
+        }
+
         $this->historyStockId = $stockId;
-        $this->historyStock = Stock::withTrashed()->with(['shelter', 'item', 'movements.creator'])->findOrFail($stockId);
+        $this->historyStock = $stock;
         $this->showHistoryModal = true;
     }
 
@@ -387,6 +405,10 @@ class StockManagement extends Component
     {
         $this->resetValidation();
         $stock = Stock::with(['shelter', 'item'])->findOrFail($stockId);
+
+        if (! Auth::user()->canManageShelter((int) $stock->shelter_id)) {
+            abort(403, 'Anda tidak berwenang mengajukan kebutuhan untuk posko ini.');
+        }
 
         $this->needShelterId = $stock->shelter_id;
         $this->needItemId = $stock->item_id;
@@ -412,16 +434,40 @@ class StockManagement extends Component
      */
     public function submitAidNeed(): void
     {
+        if ($this->needDeadline === '') {
+            $this->needDeadline = null;
+        }
+
         $this->validate([
             'needShelterId' => ['required', 'exists:shelters,id'],
             'needItemId' => ['required', 'exists:items,id'],
             'needQty' => ['required', 'integer', 'min:1'],
             'needPriority' => ['required', 'in:mendesak,tinggi,normal'],
-            'needDeadline' => ['nullable', 'date'],
+            'needDeadline' => ['nullable', 'required_if:needPriority,mendesak', 'date', 'after_or_equal:today'],
         ], [
             'needQty.required' => 'Jumlah kebutuhan bantuan wajib diisi.',
             'needQty.min' => 'Jumlah kebutuhan minimal 1.',
+            'needDeadline.required_if' => 'Batas waktu wajib diisi untuk kebutuhan dengan prioritas Mendesak.',
+            'needDeadline.after_or_equal' => 'Batas waktu tidak boleh lebih awal dari hari ini.',
         ]);
+
+        // Cek otorisasi posko
+        $user = Auth::user();
+        if (! $user->canManageShelter((int) $this->needShelterId)) {
+            abort(403, 'Anda tidak berwenang mengajukan kebutuhan untuk posko ini.');
+        }
+
+        // Cegah duplikasi kebutuhan terbuka untuk barang dan posko yang sama
+        $duplicate = AidNeed::query()
+            ->where('shelter_id', (int) $this->needShelterId)
+            ->where('item_id', (int) $this->needItemId)
+            ->where('status', 'terbuka')
+            ->exists();
+
+        if ($duplicate) {
+            $this->addError('needItemId', 'Barang tersebut masih memiliki kebutuhan terbuka di posko yang dipilih.');
+            return;
+        }
 
         AidNeed::create([
             'shelter_id' => $this->needShelterId,

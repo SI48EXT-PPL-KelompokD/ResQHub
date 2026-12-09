@@ -515,4 +515,5 @@ class Shelter extends Model
 
         return number_format($dist, 1, ',', '.') . ' km';
     }
+
 }

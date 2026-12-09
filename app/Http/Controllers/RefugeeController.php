@@ -138,6 +138,13 @@ class RefugeeController extends Controller
      */
     public function checkout(Request $request, Refugee $refugee): JsonResponse|RedirectResponse
     {
+        $request->validate([
+            'checked_out_at' => ['nullable', 'date', 'before_or_equal:now'],
+        ], [
+            'checked_out_at.date' => 'Tanggal kepulangan tidak valid.',
+            'checked_out_at.before_or_equal' => 'Tanggal kepulangan tidak boleh di masa depan.',
+        ]);
+
         $user = $this->authenticatedUser($request);
         $updated = $this->refugeeService->checkOut(
             $user,
