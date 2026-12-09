@@ -151,6 +151,31 @@ class EarlyWarningAdminPageTest extends TestCase
         $this->assertSame(15, $warning->radius_km);
     }
 
+    public function test_admin_can_add_custom_target_regency(): void
+    {
+        $component = $this->fillForm(Livewire::actingAs($this->admin)->test(WarningForm::class))
+            ->set('target_regencies', [])
+            ->set('newRegency', '  Kabupaten   Subang ')
+            ->call('addRegency')
+            ->assertHasNoErrors()
+            ->assertSet('newRegency', '')
+            ->assertSet('target_regencies', ['Kabupaten Subang'])
+            ->assertSee('Kabupaten Subang')
+            ->set('newRegency', 'kabupaten bandung')
+            ->call('addRegency')
+            ->assertSet('target_regencies', ['Kabupaten Subang', 'Kabupaten Bandung'])
+            ->set('newRegency', 'kabupaten subang')
+            ->call('addRegency')
+            ->assertSet('target_regencies', ['Kabupaten Subang', 'Kabupaten Bandung'])
+            ->set('newRegency', '')
+            ->call('addRegency')
+            ->assertHasErrors(['newRegency' => 'required']);
+
+        $component->call('saveDraft')->assertHasNoErrors();
+
+        $this->assertSame(['Kabupaten Subang', 'Kabupaten Bandung'], EarlyWarning::firstOrFail()->target_regencies);
+    }
+
     public function test_old_radius_only_draft_cannot_be_published(): void
     {
         $warning = $this->makeWarning(['target_regencies' => null, 'status' => EarlyWarning::STATUS_DRAFT]);
