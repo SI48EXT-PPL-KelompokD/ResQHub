@@ -120,19 +120,19 @@ class BusinessFlowTest extends TestCase
             ->assertRedirect(route('admin.dashboard'));
     }
 
-    public function test_menu_belum_tersedia_tetap_tampil_nonaktif_tanpa_label_modul(): void
+    public function test_menu_sos_koordinator_membuka_daftar_penanganan_tanpa_label_modul(): void
     {
         $koordinator = $this->user('koordinator.budi@resqhub.id');
 
         $items = collect(AppNavigation::forUser($koordinator))->pluck('items')->flatten(1);
 
-        $this->assertTrue($items->firstWhere('label', 'SOS Masuk')['soon']);
-        $this->assertNull($items->firstWhere('label', 'SOS Masuk')['route']);
+        $this->assertFalse($items->firstWhere('label', 'SOS Masuk')['soon']);
+        $this->assertSame('admin.sos.index', $items->firstWhere('label', 'SOS Masuk')['route']);
 
         $this->actingAs($koordinator)->get('/admin/dashboard')
             ->assertOk()
             ->assertSee('SOS Masuk')
-            ->assertSee('Segera')
+            ->assertSee(route('admin.sos.index'))
             ->assertDontSee('Modul B')
             ->assertDontSee('Peta Publik (Haversine)');
     }
