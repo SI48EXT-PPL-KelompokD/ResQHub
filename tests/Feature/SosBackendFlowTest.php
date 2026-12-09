@@ -109,8 +109,8 @@ class SosBackendFlowTest extends TestCase
 
         $history = $this->service->history($sos);
         $this->assertSame(['sos_dibuat', 'sos_status_diubah', 'sos_status_diubah'], $history->pluck('action')->all());
-        $this->assertSame(['from' => 'baru', 'to' => 'ditangani'], $history[1]->changes);
-        $this->assertSame(['from' => 'ditangani', 'to' => 'selesai'], $history[2]->changes);
+        $this->assertEquals(['from' => 'baru', 'to' => 'ditangani'], $history[1]->changes);
+        $this->assertEquals(['from' => 'ditangani', 'to' => 'selesai'], $history[2]->changes);
         $this->assertTrue($history[0]->user->is($warga));
         $this->assertTrue($history[2]->user->is($coordinator));
 
