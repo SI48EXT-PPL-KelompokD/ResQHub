@@ -3,8 +3,9 @@
 namespace App\Livewire\Volunteer;
 
 use App\Models\Skill;
-use App\Models\TaskAssignment;
+use App\Models\User;
 use App\Models\VolunteerProfile;
+use App\Support\RegencyCoordinates;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
@@ -69,9 +70,17 @@ class ProfileManager extends Component
 
     public string $notificationType = 'success';
 
+    private function currentUser(): User
+    {
+        /** @var User $user */
+        $user = auth()->user();
+
+        return $user;
+    }
+
     public function mount(): void
     {
-        if (! auth()->user()?->canManageVolunteerProfile()) {
+        if (! $this->currentUser()->canManageVolunteerProfile()) {
             abort(403, 'Akses Ditolak: Profil keahlian hanya untuk relawan, nakes, dan koordinator.');
         }
 
@@ -97,12 +106,12 @@ class ProfileManager extends Component
 
     public function profile(): ?VolunteerProfile
     {
-        return auth()->user()->volunteerProfile()->with('skills')->first();
+        return $this->currentUser()->volunteerProfile()->with('skills')->first();
     }
 
     public function fillFromProfile(): void
     {
-        $user = auth()->user();
+        $user = $this->currentUser();
         $profile = $this->profile();
 
         $this->regency = $user->regency ?? '';
@@ -178,7 +187,7 @@ class ProfileManager extends Component
             'certificate.max' => 'Ukuran sertifikat maksimal 5 MB.',
         ]);
 
-        $user = auth()->user();
+        $user = $this->currentUser();
         $user->update(['regency' => $this->regency]);
 
         $profile = VolunteerProfile::withTrashed()->firstOrNew(['user_id' => $user->id]);
@@ -201,6 +210,14 @@ class ProfileManager extends Component
         $profile->radius_km = (int) $this->radius_km;
         $profile->availability = $this->availability;
         $profile->str_number = $this->hasMedicalSkill() ? $this->str_number : null;
+
+        // Perbarui titik domisili mengikuti wilayah yang dipilih agar
+        // rekomendasi tugas dapat diurutkan berdasarkan jarak.
+        if ($center = RegencyCoordinates::for($this->regency)) {
+            $profile->domicile_lat = $center['lat'];
+            $profile->domicile_lng = $center['lng'];
+        }
+
         $profile->save();
 
         $profile->skills()->sync(array_map('intval', $this->selectedSkills));
@@ -215,6 +232,13 @@ class ProfileManager extends Component
         if (! $this->profile()) {
             $this->showDeleteModal = false;
             $this->notify('Belum ada profil relawan untuk dihapus.', 'error');
+
+            return;
+        }
+
+        if ($this->hasActiveTask()) {
+            $this->showDeleteModal = false;
+            $this->notify('Profil tidak dapat dihapus selama masih ada tugas berjalan. Selesaikan tugas tersebut terlebih dahulu.', 'error');
 
             return;
         }
@@ -238,63 +262,26 @@ class ProfileManager extends Component
             return;
         }
 
-        $this->cancelActiveAssignments($profile);
+        if ($this->hasActiveTask()) {
+            $this->showDeleteModal = false;
+            $this->notify('Profil tidak dapat dihapus selama masih ada tugas berjalan. Selesaikan tugas tersebut terlebih dahulu.', 'error');
+
+            return;
+        }
 
         $profile->delete();
 
         $this->showDeleteModal = false;
         $this->mode = 'view';
         $this->fillFromProfile();
-        $this->notify('Profil relawan berhasil dihapus. Riwayat tugas tetap tersimpan.');
-    }
-
-    /**
-     * Batalkan penugasan aktif sebelum profil dihapus agar data tidak menggantung.
-     * Tugas yang kehilangan relawan otomatis kembali berstatus terbuka.
-     */
-    private function cancelActiveAssignments(VolunteerProfile $profile): void
-    {
-        $assignments = TaskAssignment::where('volunteer_profile_id', $profile->id)
-            ->whereIn('status', ['ditawarkan', 'diterima'])
-            ->with('volunteerTask')
-            ->get();
-
-        foreach ($assignments as $assignment) {
-            $assignment->update([
-                'status' => 'ditolak',
-                'reject_reason' => 'Profil relawan dihapus.',
-            ]);
-
-            $task = $assignment->volunteerTask;
-
-            if (! $task || $task->status !== 'berjalan') {
-                continue;
-            }
-
-            $accepted = $task->assignments()
-                ->whereIn('status', ['diterima', 'selesai'])
-                ->count();
-
-            if ($accepted < $task->quota) {
-                $task->update(['status' => 'terbuka']);
-            }
-        }
+        $this->notify('Profil relawan berhasil dihapus. Riwayat tugas yang sudah selesai tetap tersimpan.');
     }
 
     public function hasActiveTask(): bool
     {
         $profile = $this->profile();
 
-        if (! $profile) {
-            return false;
-        }
-
-        return DB::table('task_assignments')
-            ->join('volunteer_tasks', 'volunteer_tasks.id', '=', 'task_assignments.volunteer_task_id')
-            ->where('task_assignments.volunteer_profile_id', $profile->id)
-            ->whereIn('task_assignments.status', ['ditawarkan', 'diterima'])
-            ->whereIn('volunteer_tasks.status', ['terbuka', 'berjalan'])
-            ->exists();
+        return (bool) $profile?->hasActiveTask();
     }
 
     public function activeTaskCount(): int
