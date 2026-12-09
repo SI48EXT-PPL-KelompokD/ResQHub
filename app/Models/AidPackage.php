@@ -44,6 +44,11 @@ class AidPackage extends Model
         return $this->belongsTo(User::class, 'created_by');
     }
 
+    public function creator(): BelongsTo
+    {
+        return $this->createdBy();
+    }
+
     public function distributions(): HasMany
     {
         return $this->hasMany(Distribution::class);
