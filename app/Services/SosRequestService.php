@@ -50,7 +50,7 @@ class SosRequestService
     {
         $this->authorize($requester, 'create', SosRequest::class, 'Hanya warga yang dapat mengirim permintaan bantuan darurat.');
 
-        $sos = DB::transaction(function () use ($requester, $data) {
+        return DB::transaction(function () use ($requester, $data) {
             $fields = $this->only($data, self::CREATE_FIELDS);
 
             $sos = SosRequest::create([
@@ -66,24 +66,27 @@ class SosRequestService
                 'disaster_event_id' => $sos->disaster_event_id,
             ]);
 
+            $recipients = $this->coordinatorsFor($sos);
+            if ($sos->disaster_event_id === null || $recipients->isEmpty()) {
+                $recipients = $recipients->concat(User::query()->where('role', 'admin')->where('is_active', true)->get());
+            }
+            Notification::send($recipients, new SosRequestCreatedNotification($sos->load('disasterEvent')));
+
             return $sos;
         });
-
-        Notification::send($this->coordinatorsFor($sos), new SosRequestCreatedNotification($sos->load('disasterEvent')));
-
-        return $sos;
     }
 
     /**
      * AC 2: Daftar SOS milik warga (termasuk yang dibatalkan), terbaru di atas.
      *
-     * @param  array{status?: string|null}  $filters
+     * @param  array{status?: string|null, help_type?: string|null}  $filters
      */
     public function listForRequester(User $requester, array $filters = [], int $perPage = 10): LengthAwarePaginator
     {
         return SosRequest::query()
             ->ownedBy($requester->id)
             ->when($filters['status'] ?? null, fn ($q, $status) => $q->where('status', $status))
+            ->when($filters['help_type'] ?? null, fn ($q, $type) => $q->where('help_type', $type))
             ->with('disasterEvent')
             ->latest()
             ->latest('id')
@@ -107,9 +110,9 @@ class SosRequestService
      */
     public function update(User $requester, SosRequest $sos, array $data): SosRequest
     {
-        $this->authorize($requester, 'update', $sos, 'SOS hanya dapat diubah oleh pemohon selama berstatus Baru.');
-
         return DB::transaction(function () use ($requester, $sos, $data) {
+            $sos = SosRequest::query()->lockForUpdate()->findOrFail($sos->id);
+            $this->authorize($requester, 'update', $sos, 'SOS hanya dapat diubah oleh pemohon selama berstatus Baru.');
             $sos->fill($this->only($data, self::UPDATE_FIELDS));
             $changes = array_keys($sos->getDirty());
 
@@ -136,17 +139,14 @@ class SosRequestService
      */
     public function cancel(User $requester, SosRequest $sos, string $reason): SosRequest
     {
-        $this->authorize($requester, 'cancel', $sos, 'SOS hanya dapat dibatalkan oleh pemohon selama berstatus Baru.');
-
         $reason = trim($reason);
 
-        if ($reason === '') {
-            throw ValidationException::withMessages([
-                'cancel_reason' => 'Alasan pembatalan wajib diisi.',
-            ]);
-        }
-
         return DB::transaction(function () use ($requester, $sos, $reason) {
+            $sos = SosRequest::query()->lockForUpdate()->findOrFail($sos->id);
+            $this->authorize($requester, 'cancel', $sos, 'SOS hanya dapat dibatalkan oleh pemohon selama berstatus Baru.');
+            if ($reason === '') {
+                throw ValidationException::withMessages(['cancel_reason' => 'Alasan pembatalan wajib diisi.']);
+            }
             $sos->update([
                 'status' => SosRequest::STATUS_CANCELLED,
                 'cancel_reason' => $reason,
@@ -186,16 +186,15 @@ class SosRequestService
      */
     public function updateStatus(User $coordinator, SosRequest $sos, string $status): SosRequest
     {
-        $this->authorize($coordinator, 'updateStatus', $sos, 'Anda tidak dapat mengubah status SOS ini.');
-
-        if (! in_array($status, $sos->nextStatusesForCoordinator(), true)) {
-            throw ValidationException::withMessages([
-                'status' => 'Status SOS '.$sos->status_label.' tidak dapat diubah menjadi '
-                    .(SosRequest::statusLabels()[$status] ?? $status).'.',
-            ]);
-        }
-
-        $sos = DB::transaction(function () use ($coordinator, $sos, $status) {
+        return DB::transaction(function () use ($coordinator, $sos, $status) {
+            $sos = SosRequest::query()->lockForUpdate()->findOrFail($sos->id);
+            $this->authorize($coordinator, 'updateStatus', $sos, 'Anda tidak dapat mengubah status SOS ini.');
+            if (! in_array($status, $sos->nextStatusesForCoordinator(), true)) {
+                throw ValidationException::withMessages([
+                    'status' => 'Status SOS '.$sos->status_label.' tidak dapat diubah menjadi '
+                        .(SosRequest::statusLabels()[$status] ?? $status).'.',
+                ]);
+            }
             $from = $sos->status;
 
             $sos->update(['status' => $status]);
@@ -205,12 +204,10 @@ class SosRequestService
                 'to' => $status,
             ]);
 
+            $sos->requester?->notify(new SosStatusUpdatedNotification($sos));
+
             return $sos;
         });
-
-        $sos->requester?->notify(new SosStatusUpdatedNotification($sos));
-
-        return $sos;
     }
 
     /**
@@ -247,11 +244,11 @@ class SosRequestService
                 ->unique();
 
             if ($coordinatorIds->isNotEmpty()) {
-                return User::query()->whereKey($coordinatorIds)->where('role', 'koordinator')->get()->toBase();
+                return User::query()->whereKey($coordinatorIds)->where('role', 'koordinator')->where('is_active', true)->get()->toBase();
             }
         }
 
-        return User::query()->where('role', 'koordinator')->get()->toBase();
+        return User::query()->where('role', 'koordinator')->where('is_active', true)->get()->toBase();
     }
 
     /**
