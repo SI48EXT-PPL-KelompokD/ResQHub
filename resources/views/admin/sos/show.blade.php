@@ -2,15 +2,15 @@
     <div class="mx-auto max-w-3xl space-y-5">
         <a class="rq-link text-sm" href="{{ route('admin.sos.index') }}">Kembali ke daftar SOS</a>
         <header class="flex flex-wrap items-center gap-3">
-            <h1 class="text-2xl font-bold tracking-tight text-ink">{{ $sos->help_type_label }} · SOS #{{ $sos->id }}</h1>
-            <span class="rounded-md bg-slate-100 px-2 py-1 text-sm font-semibold text-ink">{{ $sos->status_label }}</span>
+            <h1 class="text-xl font-bold tracking-tight text-ink sm:text-2xl">{{ $sos->help_type_label }} · SOS #{{ $sos->id }}</h1>
+            <x-sos-status :sos="$sos" />
         </header>
         @if (session('success'))
-            <p role="status" class="border-l-4 border-green-700 bg-green-50 p-3 text-green-900">{{ session('success') }}</p>
+            <p role="status" class="rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{{ session('success') }}</p>
         @endif
         <dl class="grid gap-4 rounded-lg border border-line bg-white p-5 sm:grid-cols-2">
             <div><dt class="rq-label">Pemohon</dt><dd>{{ $sos->requester->name }}</dd></div>
-            <div><dt class="rq-label">Waktu permintaan</dt><dd>{{ $sos->created_at->format('d/m/Y H:i') }}</dd></div>
+            <div><dt class="rq-label">Waktu permintaan</dt><dd><time class="tabular-nums" datetime="{{ $sos->created_at->toAtomString() }}">{{ $sos->created_at->translatedFormat('j M Y, H:i') }}</time></dd></div>
             <div><dt class="rq-label">Jumlah orang</dt><dd>{{ $sos->people_count }} orang</dd></div>
             <div><dt class="rq-label">Kelompok rentan</dt><dd>{{ $sos->has_vulnerable ? 'Ada' : 'Tidak ada' }}</dd></div>
             <div><dt class="rq-label">Nomor HP</dt><dd>@if ($sos->phone_number)<a class="rq-link" href="tel:{{ $sos->phone_number }}">{{ $sos->phone_number }}</a>@else — @endif</dd></div>
@@ -79,7 +79,7 @@
                                 'sos_dibatalkan' => 'Permintaan dibatalkan',
                                 default => 'Permintaan diperbarui',
                             } }}</span>
-                            <time datetime="{{ $entry->created_at->toAtomString() }}">{{ $entry->created_at->format('d/m/Y H:i') }}</time>
+                            <time class="tabular-nums text-slate-600" datetime="{{ $entry->created_at->toAtomString() }}">{{ $entry->created_at->translatedFormat('j M Y, H:i') }}</time>
                         </li>
                     @endforeach
                 </ol>

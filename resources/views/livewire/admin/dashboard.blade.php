@@ -129,7 +129,7 @@
                                         </td>
                                         <td class="px-3 py-3 capitalize">{{ $sos->help_type }}</td>
                                         <td class="px-3 py-3 text-right tabular-nums">{{ $sos->people_count }}</td>
-                                        <td class="px-3 py-3 font-semibold capitalize {{ $sos->status === 'baru' ? 'text-red-800' : ($sos->status === 'ditangani' ? 'text-brand-700' : 'text-green-800') }}">{{ $sos->status }}</td>
+                                        <td class="px-3 py-3"><x-sos-status :sos="$sos" /></td>
                                         <td class="px-5 py-3 text-right">
                                             @if ($sos->status === 'baru')
                                                 <a href="{{ route('admin.tasks', ['sos' => $sos->id]) }}" wire:navigate class="rq-link text-[13px] whitespace-nowrap">Buat tugas</a>

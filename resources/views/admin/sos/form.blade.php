@@ -5,7 +5,7 @@
 @component('layouts.admin', ['title' => $title])
     <div class="mx-auto max-w-2xl space-y-5">
         <a class="rq-link text-sm" href="{{ $editing ? route('admin.sos.show', $sos) : route('admin.sos.index') }}">Kembali ke {{ $editing ? 'detail' : 'daftar' }} SOS</a>
-        <h1 class="text-2xl font-bold tracking-tight text-ink">{{ $title }}</h1>
+        <h1 class="text-xl font-bold tracking-tight text-ink sm:text-2xl">{{ $title }}</h1>
         <form method="POST" action="{{ $editing ? route('admin.sos.update', $sos) : route('admin.sos.store') }}" class="space-y-5 rounded-lg border border-line bg-white p-4 sm:p-6">
             @csrf
             @if ($editing)
