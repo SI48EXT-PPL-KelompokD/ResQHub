@@ -229,7 +229,7 @@
                                         <span class="font-mono font-bold text-slate-900 {{ $isCancelled ? 'line-through text-slate-400' : '' }}">
                                             {{ $donation?->code ?? 'N/A' }}
                                         </span>
-                                        @if ($donation?->delivery_method === 'antar')
+                                        @if ($donation?->delivery_method === \App\Enums\DeliveryMethod::Antar)
                                             <span class="text-[10px] bg-sky-50 text-sky-700 border border-sky-200 px-1.5 py-0.5 rounded font-medium">Diantar</span>
                                         @else
                                             <span class="text-[10px] bg-purple-50 text-purple-700 border border-purple-200 px-1.5 py-0.5 rounded font-medium">Dijemput</span>
@@ -436,7 +436,7 @@
                                             <div class="flex items-center space-x-2">
                                                 <span class="font-mono text-xs font-bold text-slate-900">{{ $d->code }}</span>
                                                 <span class="text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded font-medium">
-                                                    {{ $d->delivery_method === 'antar' ? 'Diantar Donatur' : 'Dijemput Relawan' }}
+                                                    {{ $d->delivery_method === \App\Enums\DeliveryMethod::Antar ? 'Diantar Donatur' : 'Dijemput Relawan' }}
                                                 </span>
                                             </div>
                                             <div class="text-xs text-slate-600 mt-0.5">
@@ -612,7 +612,7 @@
                                     <p class="text-slate-500">{{ $dDonation?->donor?->phone ?? '-' }}</p>
                                     <div class="mt-2">
                                         <span class="text-[10px] bg-sky-100 text-sky-800 px-2 py-0.5 rounded font-medium">
-                                            Metode: {{ $dDonation?->delivery_method === 'antar' ? 'Diantar Donatur' : 'Dijemput Relawan' }}
+                                            Metode: {{ $dDonation?->delivery_method === \App\Enums\DeliveryMethod::Antar ? 'Diantar Donatur' : 'Dijemput Relawan' }}
                                         </span>
                                     </div>
                                 </div>

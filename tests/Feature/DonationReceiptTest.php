@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\GoodsDonationStatus;
 use App\Livewire\Admin\DonationReceiptManagement;
 use App\Models\AidNeed;
 use App\Models\DisasterEvent;
@@ -212,7 +213,7 @@ class DonationReceiptTest extends TestCase
         ]);
 
         // Status donasi menjadi 'diterima'
-        $this->assertEquals('diterima', $this->goodsDonation->fresh()->status);
+        $this->assertEquals(GoodsDonationStatus::Diterima, $this->goodsDonation->fresh()->status);
 
         // Stok bertambah 45
         $stock = Stock::where('shelter_id', $this->shelter->id)->where('item_id', $this->item->id)->first();
@@ -271,7 +272,7 @@ class DonationReceiptTest extends TestCase
             'qty_damaged' => 2,
         ]);
 
-        $this->assertEquals('diterima', $this->goodsDonation->fresh()->status);
+        $this->assertEquals(GoodsDonationStatus::Diterima, $this->goodsDonation->fresh()->status);
     }
 
     /**
@@ -394,7 +395,7 @@ class DonationReceiptTest extends TestCase
         );
 
         $this->assertEquals(50, Stock::where('shelter_id', $this->shelter->id)->where('item_id', $this->item->id)->first()->quantity);
-        $this->assertEquals('diterima', $this->goodsDonation->fresh()->status);
+        $this->assertEquals(GoodsDonationStatus::Diterima, $this->goodsDonation->fresh()->status);
 
         // Batalkan penerimaan
         $service->cancelReceipt($receipt, 'Salah catat posko tujuan pengiriman', $this->coordinator);
@@ -406,7 +407,7 @@ class DonationReceiptTest extends TestCase
         $this->assertEquals(0, $this->aidNeed->fresh()->qty_fulfilled);
 
         // Status donasi kembali 'dijanjikan'
-        $this->assertEquals('dijanjikan', $this->goodsDonation->fresh()->status);
+        $this->assertEquals(GoodsDonationStatus::Dijanjikan, $this->goodsDonation->fresh()->status);
 
         // Receipt memiliki cancel_reason dan soft-deleted
         $this->assertSoftDeleted('donation_receipts', ['id' => $receipt->id]);
@@ -476,7 +477,144 @@ class DonationReceiptTest extends TestCase
             ->assertHasNoErrors()
             ->assertSet('showCancelModal', false);
 
-        $this->assertEquals('dijanjikan', $this->goodsDonation->fresh()->status);
+        $this->assertEquals(GoodsDonationStatus::Dijanjikan, $this->goodsDonation->fresh()->status);
         $this->assertSoftDeleted('donation_receipts', ['id' => $receipt->id]);
+    }
+
+    /**
+     * Test 15 (Revisi Otorisasi): Koordinator lain tidak bisa mencatat penerimaan posko bukan miliknya
+     */
+    public function test_other_coordinator_cannot_record_receipt_for_unmanaged_shelter(): void
+    {
+        // Mencoba selectDonation milik posko lain
+        Livewire::actingAs($this->otherCoordinator)
+            ->test(DonationReceiptManagement::class)
+            ->call('selectDonation', $this->goodsDonation->id)
+            ->assertForbidden();
+
+        // Mencoba langsung saveReceipt untuk posko lain
+        Livewire::actingAs($this->otherCoordinator)
+            ->test(DonationReceiptManagement::class)
+            ->set('selectedDonationId', $this->goodsDonation->id)
+            ->set('receiptShelterId', $this->shelter->id)
+            ->set('qtyGood', 20)
+            ->set('qtyDamaged', 0)
+            ->set('receivedAt', now()->format('Y-m-d\TH:i'))
+            ->call('saveReceipt')
+            ->assertForbidden();
+
+        // Mencoba saveReceipt dengan shelter sendiri tetapi donasi milik posko lain
+        Livewire::actingAs($this->otherCoordinator)
+            ->test(DonationReceiptManagement::class)
+            ->set('selectedDonationId', $this->goodsDonation->id)
+            ->set('receiptShelterId', $this->otherShelter->id)
+            ->set('qtyGood', 20)
+            ->set('qtyDamaged', 0)
+            ->set('receivedAt', now()->format('Y-m-d\TH:i'))
+            ->call('saveReceipt')
+            ->assertForbidden();
+
+        $this->assertDatabaseCount('donation_receipts', 0);
+        $this->assertEquals(GoodsDonationStatus::Dijanjikan, $this->goodsDonation->fresh()->status);
+    }
+
+    /**
+     * Test 16 (Revisi Otorisasi): Koordinator lain tidak bisa melihat detail, mengubah, atau membatalkan penerimaan posko bukan miliknya
+     */
+    public function test_other_coordinator_cannot_view_update_or_cancel_receipt_of_other_shelter(): void
+    {
+        $service = app(DonationReceiptService::class);
+        $receipt = $service->recordReceipt(
+            $this->goodsDonation,
+            $this->shelter->id,
+            40,
+            10,
+            $this->coordinator
+        );
+
+        // Tidak bisa buka detail modal
+        Livewire::actingAs($this->otherCoordinator)
+            ->test(DonationReceiptManagement::class)
+            ->call('openDetailModal', $receipt->id)
+            ->assertForbidden();
+
+        // Tidak bisa buka edit modal
+        Livewire::actingAs($this->otherCoordinator)
+            ->test(DonationReceiptManagement::class)
+            ->call('openEditModal', $receipt->id)
+            ->assertForbidden();
+
+        // Tidak bisa langsung call updateReceipt dengan memanipulasi editReceiptId
+        Livewire::actingAs($this->otherCoordinator)
+            ->test(DonationReceiptManagement::class)
+            ->set('editReceiptId', $receipt->id)
+            ->set('editQtyGood', 45)
+            ->set('editQtyDamaged', 5)
+            ->call('updateReceipt')
+            ->assertForbidden();
+
+        // Tidak bisa buka cancel modal
+        Livewire::actingAs($this->otherCoordinator)
+            ->test(DonationReceiptManagement::class)
+            ->call('openCancelModal', $receipt->id)
+            ->assertForbidden();
+
+        // Tidak bisa langsung call confirmCancel dengan memanipulasi cancelReceiptId
+        Livewire::actingAs($this->otherCoordinator)
+            ->test(DonationReceiptManagement::class)
+            ->set('cancelReceiptId', $receipt->id)
+            ->set('cancelReason', 'Mencoba membatalkan penerimaan posko lain')
+            ->call('confirmCancel')
+            ->assertForbidden();
+
+        // Pastikan data tetap utuh tidak berubah
+        $receipt->refresh();
+        $this->assertEquals(40, $receipt->qty_good);
+        $this->assertNull($receipt->deleted_at);
+        $this->assertEquals(GoodsDonationStatus::Diterima, $this->goodsDonation->fresh()->status);
+    }
+
+    /**
+     * Test 17 (Revisi Bug Soft-Deleted Stock): Menerima barang yang baris stoknya pernah dihapus (soft-deleted) berhasil merestore stok tanpa error
+     */
+    public function test_recording_receipt_restores_soft_deleted_stock_without_error(): void
+    {
+        Notification::fake();
+
+        // Buat baris stok lalu hapus (soft delete) saat jumlah 0
+        $deletedStock = Stock::create([
+            'shelter_id' => $this->shelter->id,
+            'item_id' => $this->item->id,
+            'quantity' => 0,
+            'min_threshold' => 15,
+        ]);
+        $deletedStock->delete();
+
+        $this->assertSoftDeleted('stocks', ['id' => $deletedStock->id]);
+
+        // Terima donasi untuk barang & posko yang sama
+        $service = app(DonationReceiptService::class);
+        $receipt = $service->recordReceipt(
+            $this->goodsDonation,
+            $this->shelter->id,
+            35,
+            5,
+            $this->coordinator
+        );
+
+        // Stok yang sebelumnya dihapus otomatis direstore dan bertambah 35
+        $restoredStock = Stock::find($deletedStock->id);
+        $this->assertNotNull($restoredStock);
+        $this->assertNull($restoredStock->deleted_at);
+        $this->assertEquals(35, $restoredStock->quantity);
+        $this->assertEquals(15, $restoredStock->min_threshold);
+
+        // Mutasi masuk tercatat di baris stok tersebut
+        $this->assertDatabaseHas('stock_movements', [
+            'stock_id' => $deletedStock->id,
+            'donation_receipt_id' => $receipt->id,
+            'type' => 'masuk',
+            'quantity' => 35,
+        ]);
     }
 }

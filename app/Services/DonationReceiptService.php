@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\GoodsDonationStatus;
 use App\Models\DonationReceipt;
 use App\Models\GoodsDonation;
 use App\Models\Shelter;
@@ -10,6 +11,7 @@ use App\Models\StockMovement;
 use App\Models\User;
 use App\Notifications\DonationReceivedNotification;
 use Carbon\Carbon;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -27,7 +29,17 @@ class DonationReceiptService
         User $receivedBy,
         ?Carbon $receivedAt = null
     ): DonationReceipt {
-        if (!$donation->isDijanjikan()) {
+        $shelter = Shelter::findOrFail($shelterId);
+
+        if (! $receivedBy->canManageShelter($shelter)) {
+            throw new AuthorizationException('Anda tidak berwenang mencatat penerimaan untuk posko ini.');
+        }
+
+        if ($donation->aidNeed && ! $receivedBy->canManageShelter((int) $donation->aidNeed->shelter_id)) {
+            throw new AuthorizationException('Anda tidak berwenang mencatat penerimaan untuk donasi milik posko lain.');
+        }
+
+        if (! $donation->isDijanjikan()) {
             throw new InvalidArgumentException("Hanya donasi berstatus 'Dijanjikan' yang dapat dicatat penerimaannya.");
         }
 
@@ -38,8 +50,6 @@ class DonationReceiptService
         if (($qtyGood + $qtyDamaged) <= 0) {
             throw new InvalidArgumentException("Total barang yang diterima harus lebih dari 0.");
         }
-
-        $shelter = Shelter::findOrFail($shelterId);
 
         return DB::transaction(function () use ($donation, $shelter, $qtyGood, $qtyDamaged, $receivedBy, $receivedAt) {
             $receipt = DonationReceipt::create([
@@ -53,21 +63,29 @@ class DonationReceiptService
             ]);
 
             // Update status donasi menjadi 'diterima'
-            $donation->update(['status' => 'diterima']);
+            $donation->update(['status' => GoodsDonationStatus::Diterima]);
 
             // Tambahkan stok posko & buat mutasi masuk jika ada barang baik
+            // Cari termasuk baris stok yang sudah soft-deleted agar tidak menabrak unique(shelter_id, item_id)
             $itemId = $donation->aidNeed?->item_id;
             if ($itemId) {
-                $stock = Stock::firstOrCreate(
-                    [
+                $stock = Stock::withTrashed()
+                    ->where('shelter_id', $shelter->id)
+                    ->where('item_id', $itemId)
+                    ->first();
+
+                if ($stock) {
+                    if ($stock->trashed()) {
+                        $stock->restore();
+                    }
+                } else {
+                    $stock = Stock::create([
                         'shelter_id' => $shelter->id,
                         'item_id' => $itemId,
-                    ],
-                    [
                         'quantity' => 0,
                         'min_threshold' => 10,
-                    ]
-                );
+                    ]);
+                }
 
                 if ($qtyGood > 0) {
                     $stock->increment('quantity', $qtyGood);
@@ -112,6 +130,10 @@ class DonationReceiptService
         User $user,
         ?string $reason = null
     ): DonationReceipt {
+        if (! $user->canManageShelter((int) $receipt->shelter_id)) {
+            throw new AuthorizationException('Anda tidak berwenang mengubah penerimaan untuk posko ini.');
+        }
+
         if ($receipt->isCancelled()) {
             throw new InvalidArgumentException("Penerimaan yang sudah dibatalkan tidak dapat diubah.");
         }
@@ -133,31 +155,47 @@ class DonationReceiptService
 
         $stock = null;
         if ($itemId) {
-            $stock = Stock::where('shelter_id', $receipt->shelter_id)
+            $stock = Stock::withTrashed()
+                ->where('shelter_id', $receipt->shelter_id)
                 ->where('item_id', $itemId)
                 ->first();
 
             // Pengecekan sisa stok jika kuantitas barang baik dikurangi
-            if ($diffGood < 0 && (!$stock || ($stock->quantity + $diffGood) < 0)) {
-                $currentStock = $stock ? $stock->quantity : 0;
+            if ($diffGood < 0 && (! $stock || $stock->trashed() || ($stock->quantity + $diffGood) < 0)) {
+                $currentStock = ($stock && ! $stock->trashed()) ? $stock->quantity : 0;
                 throw new InvalidArgumentException("Jumlah barang baik tidak dapat dikurangi melebihi sisa stok yang ada di posko (stok saat ini: {$currentStock}). Sebagian barang kemungkinan telah disalurkan.");
             }
         }
 
-        return DB::transaction(function () use ($receipt, $stock, $diffGood, $newQtyGood, $newQtyDamaged, $user, $reason) {
+        return DB::transaction(function () use ($receipt, $stock, $itemId, $diffGood, $newQtyGood, $newQtyDamaged, $user, $reason) {
             // Update stok dan catat mutasi penyesuaian jika ada perubahan kuantitas baik
-            if ($diffGood !== 0 && $stock) {
-                $stock->increment('quantity', $diffGood);
+            if ($diffGood !== 0 && $itemId) {
+                if ($stock) {
+                    if ($stock->trashed() && $diffGood > 0) {
+                        $stock->restore();
+                    }
+                } elseif ($diffGood > 0) {
+                    $stock = Stock::create([
+                        'shelter_id' => $receipt->shelter_id,
+                        'item_id' => $itemId,
+                        'quantity' => 0,
+                        'min_threshold' => 10,
+                    ]);
+                }
 
-                StockMovement::create([
-                    'stock_id' => $stock->id,
-                    'type' => 'penyesuaian',
-                    'quantity' => $diffGood,
-                    'reason' => "Koreksi penerimaan donasi {$receipt->goodsDonation->code}: baik {$receipt->qty_good}->{$newQtyGood}, rusak {$receipt->qty_damaged}->{$newQtyDamaged}" . ($reason ? " ({$reason})" : ""),
-                    'donation_receipt_id' => $receipt->id,
-                    'distribution_id' => null,
-                    'created_by' => $user->id,
-                ]);
+                if ($stock) {
+                    $stock->increment('quantity', $diffGood);
+
+                    StockMovement::create([
+                        'stock_id' => $stock->id,
+                        'type' => 'penyesuaian',
+                        'quantity' => $diffGood,
+                        'reason' => "Koreksi penerimaan donasi {$receipt->goodsDonation->code}: baik {$receipt->qty_good}->{$newQtyGood}, rusak {$receipt->qty_damaged}->{$newQtyDamaged}" . ($reason ? " ({$reason})" : ""),
+                        'donation_receipt_id' => $receipt->id,
+                        'distribution_id' => null,
+                        'created_by' => $user->id,
+                    ]);
+                }
             }
 
             // Sesuaikan pemenuhan kebutuhan
@@ -188,6 +226,10 @@ class DonationReceiptService
         string $cancelReason,
         User $user
     ): DonationReceipt {
+        if (! $user->canManageShelter((int) $receipt->shelter_id)) {
+            throw new AuthorizationException('Anda tidak berwenang membatalkan penerimaan untuk posko ini.');
+        }
+
         if ($receipt->isCancelled()) {
             throw new InvalidArgumentException("Penerimaan donasi ini sudah dibatalkan sebelumnya.");
         }
@@ -207,8 +249,9 @@ class DonationReceiptService
                 ->where('item_id', $itemId)
                 ->first();
 
-            if ($stock && $stock->quantity < $receipt->qty_good) {
-                throw new InvalidArgumentException("Penerimaan tidak dapat dibatalkan karena sisa stok di posko ({$stock->quantity}) kurang dari jumlah barang yang diterima ({$receipt->qty_good}). Barang kemungkinan telah disalurkan.");
+            if ($receipt->qty_good > 0 && (! $stock || $stock->quantity < $receipt->qty_good)) {
+                $currentQty = $stock ? $stock->quantity : 0;
+                throw new InvalidArgumentException("Penerimaan tidak dapat dibatalkan karena sisa stok di posko ({$currentQty}) kurang dari jumlah barang yang diterima ({$receipt->qty_good}). Barang kemungkinan telah disalurkan.");
             }
         }
 
@@ -239,7 +282,7 @@ class DonationReceiptService
 
             // Kembalikan status donasi menjadi 'dijanjikan'
             if ($receipt->goodsDonation) {
-                $receipt->goodsDonation->update(['status' => 'dijanjikan']);
+                $receipt->goodsDonation->update(['status' => GoodsDonationStatus::Dijanjikan]);
             }
 
             // Set cancel_reason dan soft delete penerimaan
@@ -262,4 +305,3 @@ class DonationReceiptService
         return Shelter::where('coordinator_id', $user->id)->orderBy('name')->get();
     }
 }
-

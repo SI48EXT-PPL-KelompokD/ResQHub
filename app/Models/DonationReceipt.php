@@ -54,7 +54,7 @@ class DonationReceipt extends Model
             return false;
         }
 
-        if ($this->goodsDonation && $this->goodsDonation->status === 'disalurkan') {
+        if ($this->goodsDonation && $this->goodsDonation->isDisalurkan()) {
             return false;
         }
 

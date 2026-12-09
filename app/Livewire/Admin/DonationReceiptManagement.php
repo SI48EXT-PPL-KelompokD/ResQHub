@@ -2,12 +2,13 @@
 
 namespace App\Livewire\Admin;
 
+use App\Enums\GoodsDonationStatus;
 use App\Models\DonationReceipt;
 use App\Models\GoodsDonation;
 use App\Models\Item;
-use App\Models\Shelter;
 use App\Services\DonationReceiptService;
 use Carbon\Carbon;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
@@ -68,6 +69,11 @@ class DonationReceiptManagement extends Component
 
     public function mount(): void
     {
+        $user = Auth::user();
+        if (! $user || (! $user->isAdmin() && ! $user->isKoordinator())) {
+            abort(403, 'Akses Ditolak: Anda tidak memiliki wewenang mengakses halaman penerimaan donasi barang.');
+        }
+
         $this->receivedAt = now()->format('Y-m-d\TH:i');
     }
 
@@ -114,9 +120,9 @@ class DonationReceiptManagement extends Component
         } else {
             // Auto-select donasi pertama yang tersedia agar form langsung terisi otomatis
             $user = Auth::user();
-            $query = GoodsDonation::where('status', 'dijanjikan');
-            if ($user && !$user->isAdmin()) {
-                $shelterIds = $user->coordinatedShelters()->pluck('id')->toArray();
+            $query = GoodsDonation::where('status', GoodsDonationStatus::Dijanjikan->value);
+            if ($user && ! $user->isAdmin()) {
+                $shelterIds = $user->managedShelters()->pluck('id')->toArray();
                 $query->whereHas('aidNeed', fn ($q) => $q->whereIn('shelter_id', $shelterIds));
             }
             $first = $query->first();
@@ -137,7 +143,16 @@ class DonationReceiptManagement extends Component
     public function selectDonation(int $donationId): void
     {
         $donation = GoodsDonation::with(['donor', 'aidNeed.item', 'aidNeed.shelter'])->find($donationId);
-        if ($donation && $donation->isDijanjikan()) {
+        if (! $donation) {
+            return;
+        }
+
+        $user = Auth::user();
+        if ($donation->aidNeed && ! $user->canManageShelter((int) $donation->aidNeed->shelter_id)) {
+            abort(403, 'Anda tidak berwenang memilih donasi milik posko lain.');
+        }
+
+        if ($donation->isDijanjikan()) {
             $this->selectedDonationId = $donation->id;
             $this->selectedDonation = $donation;
             $this->receiptShelterId = $donation->aidNeed?->shelter_id ?? '';
@@ -181,7 +196,17 @@ class DonationReceiptManagement extends Component
             ]);
         }
 
-        $donation = GoodsDonation::findOrFail($this->selectedDonationId);
+        $user = Auth::user();
+        $donation = GoodsDonation::with('aidNeed')->findOrFail($this->selectedDonationId);
+
+        // Otorisasi posko penerima dan posko asal donasi
+        if (! $user->canManageShelter((int) $this->receiptShelterId)) {
+            abort(403, 'Anda tidak berwenang mencatat penerimaan untuk posko ini.');
+        }
+
+        if ($donation->aidNeed && ! $user->canManageShelter((int) $donation->aidNeed->shelter_id)) {
+            abort(403, 'Anda tidak berwenang mencatat penerimaan untuk donasi milik posko lain.');
+        }
 
         try {
             $receipt = $service->recordReceipt(
@@ -189,7 +214,7 @@ class DonationReceiptManagement extends Component
                 (int) $this->receiptShelterId,
                 (int) $this->qtyGood,
                 (int) $this->qtyDamaged,
-                Auth::user(),
+                $user,
                 Carbon::parse($this->receivedAt)
             );
 
@@ -198,6 +223,8 @@ class DonationReceiptManagement extends Component
                 'success',
                 "Penerimaan donasi {$donation->code} berhasil dicatat. Stok posko bertambah {$receipt->qty_good} unit dan notifikasi telah dikirim ke donatur."
             );
+        } catch (AuthorizationException $e) {
+            abort(403, $e->getMessage());
         } catch (\Exception $e) {
             $this->notify('error', 'Gagal mencatat penerimaan: ' . $e->getMessage());
         }
@@ -208,8 +235,7 @@ class DonationReceiptManagement extends Component
      */
     public function openDetailModal(int $receiptId): void
     {
-        $this->detailReceiptId = $receiptId;
-        $this->detailReceipt = DonationReceipt::withTrashed()
+        $receipt = DonationReceipt::withTrashed()
             ->with([
                 'goodsDonation.donor',
                 'goodsDonation.aidNeed.item',
@@ -219,6 +245,12 @@ class DonationReceiptManagement extends Component
             ])
             ->findOrFail($receiptId);
 
+        if (! Auth::user()->canManageShelter((int) $receipt->shelter_id)) {
+            abort(403, 'Anda tidak berwenang melihat detail penerimaan posko ini.');
+        }
+
+        $this->detailReceiptId = $receiptId;
+        $this->detailReceipt = $receipt;
         $this->showDetailModal = true;
     }
 
@@ -234,10 +266,16 @@ class DonationReceiptManagement extends Component
      */
     public function openEditModal(int $receiptId): void
     {
-        $this->editReceiptId = $receiptId;
-        $this->editReceipt = DonationReceipt::with(['goodsDonation.aidNeed.item', 'shelter'])->findOrFail($receiptId);
+        $receipt = DonationReceipt::with(['goodsDonation.aidNeed.item', 'shelter'])->findOrFail($receiptId);
 
-        if (!$this->editReceipt->canBeModifiedOrCancelled()) {
+        if (! Auth::user()->canManageShelter((int) $receipt->shelter_id)) {
+            abort(403, 'Anda tidak berwenang mengubah penerimaan posko ini.');
+        }
+
+        $this->editReceiptId = $receiptId;
+        $this->editReceipt = $receipt;
+
+        if (! $this->editReceipt->canBeModifiedOrCancelled()) {
             $this->notify('error', 'Penerimaan ini tidak dapat diubah karena barang sudah disalurkan atau penerimaan telah dibatalkan.');
             return;
         }
@@ -279,21 +317,31 @@ class DonationReceiptManagement extends Component
             ]);
         }
 
-        if (!$this->editReceipt) {
+        $receiptId = $this->editReceiptId ?? $this->editReceipt?->id;
+        if (! $receiptId) {
             return;
+        }
+
+        $receipt = DonationReceipt::with(['goodsDonation.aidNeed.item', 'shelter'])->findOrFail($receiptId);
+        $user = Auth::user();
+
+        if (! $user->canManageShelter((int) $receipt->shelter_id)) {
+            abort(403, 'Anda tidak berwenang mengubah penerimaan posko ini.');
         }
 
         try {
             $service->updateReceipt(
-                $this->editReceipt,
+                $receipt,
                 (int) $this->editQtyGood,
                 (int) $this->editQtyDamaged,
-                Auth::user(),
+                $user,
                 $this->editReason ?: 'Koreksi jumlah penerimaan fisik'
             );
 
             $this->closeEditModal();
             $this->notify('success', 'Catatan penerimaan donasi berhasil dikoreksi dan stok disesuaikan otomatis.');
+        } catch (AuthorizationException $e) {
+            abort(403, $e->getMessage());
         } catch (\Exception $e) {
             $this->notify('error', 'Gagal mengubah penerimaan: ' . $e->getMessage());
         }
@@ -304,10 +352,16 @@ class DonationReceiptManagement extends Component
      */
     public function openCancelModal(int $receiptId): void
     {
-        $this->cancelReceiptId = $receiptId;
-        $this->cancelReceipt = DonationReceipt::with(['goodsDonation.aidNeed.item', 'shelter'])->findOrFail($receiptId);
+        $receipt = DonationReceipt::with(['goodsDonation.aidNeed.item', 'shelter'])->findOrFail($receiptId);
 
-        if (!$this->cancelReceipt->canBeModifiedOrCancelled()) {
+        if (! Auth::user()->canManageShelter((int) $receipt->shelter_id)) {
+            abort(403, 'Anda tidak berwenang membatalkan penerimaan posko ini.');
+        }
+
+        $this->cancelReceiptId = $receiptId;
+        $this->cancelReceipt = $receipt;
+
+        if (! $this->cancelReceipt->canBeModifiedOrCancelled()) {
             $this->notify('error', 'Penerimaan ini tidak dapat dibatalkan karena barang sudah disalurkan atau telah dibatalkan.');
             return;
         }
@@ -336,16 +390,26 @@ class DonationReceiptManagement extends Component
             'cancelReason.max' => 'Alasan pembatalan maksimal 255 karakter.',
         ]);
 
-        if (!$this->cancelReceipt) {
+        $receiptId = $this->cancelReceiptId ?? $this->cancelReceipt?->id;
+        if (! $receiptId) {
             return;
         }
 
+        $receipt = DonationReceipt::with(['goodsDonation.aidNeed.item', 'shelter'])->findOrFail($receiptId);
+        $user = Auth::user();
+
+        if (! $user->canManageShelter((int) $receipt->shelter_id)) {
+            abort(403, 'Anda tidak berwenang membatalkan penerimaan posko ini.');
+        }
+
         try {
-            $code = $this->cancelReceipt->goodsDonation?->code ?? 'Donasi';
-            $service->cancelReceipt($this->cancelReceipt, $this->cancelReason, Auth::user());
+            $code = $receipt->goodsDonation?->code ?? 'Donasi';
+            $service->cancelReceipt($receipt, $this->cancelReason, $user);
 
             $this->closeCancelModal();
             $this->notify('success', "Penerimaan {$code} berhasil dibatalkan. Stok dikurangi kembali dan status donasi kembali 'Dijanjikan'.");
+        } catch (AuthorizationException $e) {
+            abort(403, $e->getMessage());
         } catch (\Exception $e) {
             $this->notify('error', 'Gagal membatalkan penerimaan: ' . $e->getMessage());
         }
@@ -380,7 +444,7 @@ class DonationReceiptManagement extends Component
             ]);
 
         // Filter Posko Akses (Koordinator Posko hanya melihat posko yang dikoordinasikan)
-        if (!$user->isAdmin()) {
+        if (! $user->isAdmin()) {
             $query->whereIn('shelter_id', $userShelterIds);
         }
 
@@ -400,7 +464,7 @@ class DonationReceiptManagement extends Component
         if ($this->statusFilter === 'diterima') {
             $query->whereNull('deleted_at')
                 ->whereNull('cancel_reason')
-                ->whereHas('goodsDonation', fn ($q) => $q->where('status', 'diterima'));
+                ->whereHas('goodsDonation', fn ($q) => $q->where('status', GoodsDonationStatus::Diterima->value));
         } elseif ($this->statusFilter === 'dibatalkan') {
             $query->where(function ($q) {
                 $q->whereNotNull('deleted_at')
@@ -408,7 +472,7 @@ class DonationReceiptManagement extends Component
             });
         } elseif ($this->statusFilter === 'disalurkan') {
             $query->whereNull('deleted_at')
-                ->whereHas('goodsDonation', fn ($q) => $q->where('status', 'disalurkan'));
+                ->whereHas('goodsDonation', fn ($q) => $q->where('status', GoodsDonationStatus::Disalurkan->value));
         }
 
         // Filter Tanggal
@@ -438,7 +502,7 @@ class DonationReceiptManagement extends Component
 
         // Statistik / KPI Cards
         $statsBaseQuery = DonationReceipt::withTrashed();
-        if (!$user->isAdmin()) {
+        if (! $user->isAdmin()) {
             $statsBaseQuery->whereIn('shelter_id', $userShelterIds);
         }
 
@@ -447,8 +511,8 @@ class DonationReceiptManagement extends Component
         $totalDamaged = (clone $statsBaseQuery)->whereNull('deleted_at')->whereNull('cancel_reason')->sum('qty_damaged');
 
         // Total donasi berstatus dijanjikan yang siap diterima
-        $pendingDonationsQuery = GoodsDonation::where('status', 'dijanjikan');
-        if (!$user->isAdmin()) {
+        $pendingDonationsQuery = GoodsDonation::where('status', GoodsDonationStatus::Dijanjikan->value);
+        if (! $user->isAdmin()) {
             $pendingDonationsQuery->whereHas('aidNeed', function ($q) use ($userShelterIds) {
                 $q->whereIn('shelter_id', $userShelterIds);
             });
@@ -457,9 +521,9 @@ class DonationReceiptManagement extends Component
 
         // Daftar donasi berstatus dijanjikan untuk modal create
         $availableDonationsQuery = GoodsDonation::with(['donor', 'aidNeed.item', 'aidNeed.shelter'])
-            ->where('status', 'dijanjikan');
+            ->where('status', GoodsDonationStatus::Dijanjikan->value);
 
-        if (!$user->isAdmin()) {
+        if (! $user->isAdmin()) {
             $availableDonationsQuery->whereHas('aidNeed', function ($q) use ($userShelterIds) {
                 $q->whereIn('shelter_id', $userShelterIds);
             });
@@ -492,4 +556,3 @@ class DonationReceiptManagement extends Component
         ]);
     }
 }
-

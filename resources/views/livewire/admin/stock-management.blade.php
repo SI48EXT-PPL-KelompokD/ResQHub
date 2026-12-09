@@ -902,6 +902,7 @@
                             </span>
                         </div>
                     </div>
+                    @error('needItemId') <span class="text-rose-600 text-xs mt-1 block font-medium">{{ $message }}</span> @enderror
 
                     <!-- Jumlah yang Dibutuhkan -->
                     <div>
@@ -934,7 +935,7 @@
 
                         <!-- Tenggat Waktu (Deadline) -->
                         <div>
-                            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Tenggat Waktu</label>
+                            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Tenggat Waktu <span class="text-[10px] font-normal text-rose-500 normal-case">(Wajib jika Mendesak)</span></label>
                             <input 
                                 type="date" 
                                 wire:model="needDeadline"
