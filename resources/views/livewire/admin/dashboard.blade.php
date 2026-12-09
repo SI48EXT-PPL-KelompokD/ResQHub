@@ -23,7 +23,7 @@
 
         <div class="flex flex-wrap gap-2">
             @if ($user->isWarga())
-                <span aria-disabled="true" title="Fitur ini sedang disiapkan" class="inline-flex h-11 cursor-not-allowed items-center rounded-md border border-slate-200 bg-slate-100 px-5 text-[15px] font-semibold text-slate-400">Kirim SOS (segera)</span>
+                <a href="{{ route('admin.sos.create') }}" class="rq-btn-outline">Kirim SOS</a>
                 <a href="{{ route('admin.reports.create') }}" wire:navigate class="rq-btn">Buat Laporan</a>
             @elseif ($user->isDonatur())
                 <a href="{{ route('donor.goods-donations.create') }}" class="rq-btn">Janjikan Donasi</a>
@@ -92,7 +92,7 @@
                     <ul class="divide-y divide-slate-200">
                         @forelse ($pendingReports as $report)
                             <li wire:key="pending-{{ $report->id }}" class="px-5 py-3">
-                                <p class="font-semibold text-ink">{{ $report->title }}</p>
+                                <a class="rq-link font-semibold" href="{{ route('admin.reports.verify', $report) }}">{{ $report->title }}</a>
                                 <p class="mt-0.5 truncate text-[13px] text-slate-600">{{ $report->disaster_type_label }} · {{ $report->address }} · {{ $report->created_at?->locale('id')->diffForHumans() }}</p>
                             </li>
                         @empty
@@ -106,7 +106,8 @@
             @isset($recentSos)
                 <section class="{{ $panel }}">
                     <div class="{{ $panelHead }}">
-                        <h2 class="{{ $panelTitle }}">Permintaan SOS terbaru</h2>
+                        <h2 class="{{ $panelTitle }}">Permintaan SOS prioritas</h2>
+                        <a href="{{ route('admin.sos.index') }}" class="rq-link text-sm">Semua SOS</a>
                     </div>
                     <div class="relative overflow-x-auto">
                         <table class="w-full min-w-[520px] text-left text-sm">
@@ -123,7 +124,7 @@
                                 @forelse ($recentSos as $sos)
                                     <tr wire:key="sos-{{ $sos->id }}">
                                         <td class="px-5 py-3">
-                                            <span class="block font-semibold text-ink">{{ $sos->requester_name }}</span>
+                                            <a href="{{ route('admin.sos.show', $sos) }}" class="rq-link font-semibold">{{ $sos->requester->name }}</a>
                                             <span class="block max-w-[220px] truncate text-[13px] text-slate-600">{{ $sos->note }}</span>
                                         </td>
                                         <td class="px-3 py-3 capitalize">{{ $sos->help_type }}</td>

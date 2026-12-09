@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use App\Notifications\SosStatusUpdatedNotification;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Validation\ValidationException;
 
 class SosRequest extends Model
 {
@@ -155,6 +158,21 @@ class SosRequest extends Model
         };
     }
 
+    public function transitionTo(string $status, User $actor): void
+    {
+        if (! in_array($status, $this->nextStatusesForCoordinator(), true)) {
+            throw ValidationException::withMessages([
+                'status' => 'Status SOS '.$this->status_label.' tidak dapat diubah menjadi '
+                    .(self::statusLabels()[$status] ?? $status).'.',
+            ]);
+        }
+
+        $previous = $this->status;
+        $this->update(['status' => $status]);
+        ActivityLog::record($actor->id, $this, 'sos_status_diubah', ['from' => $previous, 'to' => $status]);
+        $this->requester?->notify(new SosStatusUpdatedNotification($this));
+    }
+
     /**
      * AC 2: urutan daftar koordinator berdasarkan urgensi lalu waktu.
      * Baru → Ditangani → Selesai, ada kelompok rentan lebih dulu, Medis → Evakuasi → Pangan/Air,
@@ -176,8 +194,15 @@ class SosRequest extends Model
      * SOS tanpa kejadian, atau kejadian yang belum memiliki posko (belum ada koordinator).
      * Harus sama dengan SosRequestPolicy::coordinates().
      */
-    public function scopeForCoordinator($query, User $coordinator)
+    public function scopeForCoordinator(Builder $query, User $coordinator): Builder
     {
+        if ($coordinator->isAdmin()) {
+            return $query;
+        }
+        if (! $coordinator->isKoordinator()) {
+            return $query->whereRaw('1 = 0');
+        }
+
         $eventIds = $coordinator->managedShelters()->select('disaster_event_id');
 
         return $query->where(function ($q) use ($eventIds) {

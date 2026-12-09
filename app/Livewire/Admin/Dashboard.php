@@ -6,6 +6,7 @@ use App\Models\DisasterReport;
 use App\Models\GoodsDonation;
 use App\Models\Shelter;
 use App\Models\ShelterFacility;
+use App\Models\SosRequest;
 use App\Models\User;
 use App\Services\EarlyWarningService;
 use App\Services\HealthCheckService;
@@ -46,13 +47,13 @@ class Dashboard extends Component
 
         return [
             'metrics' => [
-                $this->metric('Laporan menunggu', DisasterReport::query()->pending()->count(), 'perlu diverifikasi'),
-                $this->metric('SOS baru', DB::table('sos_requests')->where('status', 'baru')->count(), 'belum ditangani'),
+                $this->metric('Laporan menunggu', DisasterReport::query()->pending()->count(), 'perlu diverifikasi', route('admin.reports.verification')),
+                $this->metric('SOS baru', SosRequest::where('status', SosRequest::STATUS_NEW)->count(), 'belum ditangani', route('admin.sos.index', ['status' => SosRequest::STATUS_NEW])),
                 $this->metric('Okupansi posko', $occupancy['label'], $occupancy['hint'], route('admin.shelters')),
                 $this->metric('Stok menipis', $this->lowStockQuery()->count(), 'di bawah ambang batas', route('admin.stocks.index')),
             ],
             'pendingReports' => DisasterReport::query()->pending()->with('reporter')->latest()->take(5)->get(),
-            'recentSos' => $this->recentSos(),
+            'recentSos' => $this->recentSos($user),
             'urgentNeeds' => $this->urgentNeeds(),
             'lowStocks' => $this->lowStocks(),
             'triageSummary' => app(HealthCheckService::class)->getDailyTriageSummary($user),
@@ -80,7 +81,7 @@ class Dashboard extends Component
                 $this->metric('Kebutuhan terbuka', DB::table('aid_needs')->whereNull('deleted_at')->where('status', 'terbuka')->whereIn('shelter_id', $shelterIds)->count(), 'di posko saya', route('admin.needs.index')),
                 $this->metric('Stok menipis', $this->lowStockQuery($shelterIds)->count(), 'di posko saya', route('admin.stocks.index')),
             ],
-            'recentSos' => $this->recentSos(),
+            'recentSos' => $this->recentSos($user),
             'urgentNeeds' => $this->urgentNeeds($shelterIds),
             'lowStocks' => $this->lowStocks($shelterIds),
             'brokenFacilities' => $this->brokenFacilities($shelterIds),
@@ -225,13 +226,11 @@ class Dashboard extends Component
             ->get();
     }
 
-    private function recentSos(): Collection
+    private function recentSos(User $user): Collection
     {
-        return DB::table('sos_requests')
-            ->join('users', 'sos_requests.requester_id', '=', 'users.id')
-            ->select('sos_requests.*', 'users.name as requester_name')
-            ->orderByRaw("CASE WHEN sos_requests.status = 'baru' THEN 1 WHEN sos_requests.status = 'ditangani' THEN 2 ELSE 3 END")
-            ->orderByDesc('sos_requests.created_at')
+        return SosRequest::query()->open()->forCoordinator($user)
+            ->with('requester:id,name')
+            ->orderByUrgency()
             ->take(5)
             ->get();
     }

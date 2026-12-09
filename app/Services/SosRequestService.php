@@ -8,7 +8,6 @@ use App\Models\Shelter;
 use App\Models\SosRequest;
 use App\Models\User;
 use App\Notifications\SosRequestCreatedNotification;
-use App\Notifications\SosStatusUpdatedNotification;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -172,7 +171,7 @@ class SosRequestService
 
         return SosRequest::query()
             ->notCancelled()
-            ->when($user->isKoordinator(), fn ($q) => $q->forCoordinator($user))
+            ->forCoordinator($user)
             ->when($filters['status'] ?? null, fn ($q, $status) => $q->where('status', $status))
             ->when($filters['help_type'] ?? null, fn ($q, $type) => $q->where('help_type', $type))
             ->with(['requester', 'disasterEvent'])
@@ -189,22 +188,7 @@ class SosRequestService
         return DB::transaction(function () use ($coordinator, $sos, $status) {
             $sos = SosRequest::query()->lockForUpdate()->findOrFail($sos->id);
             $this->authorize($coordinator, 'updateStatus', $sos, 'Anda tidak dapat mengubah status SOS ini.');
-            if (! in_array($status, $sos->nextStatusesForCoordinator(), true)) {
-                throw ValidationException::withMessages([
-                    'status' => 'Status SOS '.$sos->status_label.' tidak dapat diubah menjadi '
-                        .(SosRequest::statusLabels()[$status] ?? $status).'.',
-                ]);
-            }
-            $from = $sos->status;
-
-            $sos->update(['status' => $status]);
-
-            ActivityLog::record($coordinator->id, $sos, 'sos_status_diubah', [
-                'from' => $from,
-                'to' => $status,
-            ]);
-
-            $sos->requester?->notify(new SosStatusUpdatedNotification($sos));
+            $sos->transitionTo($status, $coordinator);
 
             return $sos;
         });

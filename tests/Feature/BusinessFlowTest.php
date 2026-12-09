@@ -2,9 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Enums\GoodsDonationStatus;
 use App\Livewire\Auth\Register;
 use App\Models\AidNeed;
+use App\Models\Stock;
 use App\Models\User;
+use App\Services\DistributionService;
+use App\Services\DonationReceiptService;
+use App\Services\GoodsDonationService;
 use App\Support\AppNavigation;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -141,9 +146,9 @@ class BusinessFlowTest extends TestCase
     {
         $requester = User::where('role', 'warga')->where('email', '!=', 'warga.ahmad@resqhub.id')->first();
 
-        $response = $this->actingAs($this->user('relawan.rian@resqhub.id'))->get('/admin/dashboard')->assertOk();
+        $response = $this->actingAs($this->user('warga.ahmad@resqhub.id'))->get('/admin/dashboard')->assertOk();
 
-        $response->assertDontSee('Permintaan SOS terbaru');
+        $response->assertDontSee('Permintaan SOS prioritas')->assertSee(route('admin.sos.create'));
         if ($requester) {
             $response->assertDontSee($requester->name);
         }
@@ -161,6 +166,31 @@ class BusinessFlowTest extends TestCase
         $need = AidNeed::where('status', 'terbuka')->whereRaw('qty_needed > qty_fulfilled + qty_pledged')->firstOrFail();
 
         return route('donor.goods-donations.create', ['aid_need' => $need->id]);
+    }
+
+    public function test_donasi_pengiriman_rusak_stok_dan_penyaluran_saling_terhubung(): void
+    {
+        $donor = $this->user('donatur.anisa@resqhub.id');
+        $coordinator = $this->user('koordinator.budi@resqhub.id');
+        $shelter = $coordinator->managedShelters()->firstOrFail();
+        $need = AidNeed::factory()->create(['shelter_id' => $shelter->id, 'qty_needed' => 20]);
+        $pledge = app(GoodsDonationService::class)->create($donor, [
+            'aid_need_id' => $need->id, 'quantity' => 10, 'delivery_method' => 'antar', 'est_arrival' => now()->toDateString(),
+        ]);
+        $this->assertSame(GoodsDonationStatus::Dijanjikan, $pledge->status);
+        $receipt = app(DonationReceiptService::class)->recordReceipt($pledge, $shelter->id, 8, 2, $coordinator);
+        $stock = Stock::where('shelter_id', $shelter->id)->where('item_id', $need->item_id)->sole();
+        $this->assertSame(GoodsDonationStatus::Diterima, $pledge->fresh()->status);
+        $this->assertEquals(8, $stock->quantity);
+        $this->assertDatabaseHas('stock_movements', ['stock_id' => $stock->id, 'type' => 'masuk', 'quantity' => 8, 'donation_receipt_id' => $receipt->id]);
+
+        $distribution = app(DistributionService::class)->recordDistribution([
+            'shelter_id' => $shelter->id, 'item_id' => $need->item_id, 'quantity' => 8, 'recipient_note' => 'Dapur umum posko.',
+        ], $coordinator);
+
+        $this->assertEquals(0, $stock->fresh()->quantity);
+        $this->assertSame(GoodsDonationStatus::Disalurkan, $pledge->fresh()->status);
+        $this->assertDatabaseHas('stock_movements', ['stock_id' => $stock->id, 'type' => 'keluar', 'quantity' => 8, 'distribution_id' => $distribution->id]);
     }
 
     public function test_tamu_melihat_tombol_donasikan_di_papan_kebutuhan(): void
