@@ -14,6 +14,7 @@ class TaskReport extends Model
         'lng',
         'note',
         'photo_path',
+        'photo_paths',
         'confirmed_at',
     ];
 
@@ -21,6 +22,7 @@ class TaskReport extends Model
         'confirmed_at' => 'datetime',
         'lat' => 'float',
         'lng' => 'float',
+        'photo_paths' => 'array',
     ];
 
     public function assignment(): BelongsTo
@@ -41,6 +43,27 @@ class TaskReport extends Model
             'selesai' => 'Selesai',
             default => ucfirst((string) $this->type),
         };
+    }
+
+    /**
+     * Daftar foto laporan. Data lama hanya menyimpan satu foto di photo_path.
+     *
+     * @return list<string>
+     */
+    public function photoPaths(): array
+    {
+        $paths = array_values(array_filter($this->photo_paths ?? []));
+
+        if ($paths !== []) {
+            return $paths;
+        }
+
+        return $this->photo_path ? [$this->photo_path] : [];
+    }
+
+    public function photoCount(): int
+    {
+        return count($this->photoPaths());
     }
 
     /**

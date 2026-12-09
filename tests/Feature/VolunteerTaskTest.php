@@ -805,7 +805,11 @@ class VolunteerTaskTest extends TestCase
             ->call('openReportModal', $task->id, 'progres')
             ->assertSet('showReportModal', true)
             ->set('reportNote', 'Delapan lansia sudah dievakuasi ke GOR Baleendah.')
-            ->set('reportPhoto', UploadedFile::fake()->image('progres.jpg'))
+            ->set('reportPhotos', [
+                UploadedFile::fake()->image('progres-1.jpg'),
+                UploadedFile::fake()->image('progres-2.jpg'),
+                UploadedFile::fake()->image('progres-3.jpg'),
+            ])
             ->call('saveReport')
             ->assertHasNoErrors()
             ->assertSet('showReportModal', false);
@@ -814,11 +818,193 @@ class VolunteerTaskTest extends TestCase
 
         $this->assertSame('progres', $report->type);
         $this->assertSame('Delapan lansia sudah dievakuasi ke GOR Baleendah.', $report->note);
-        $this->assertNotNull($report->photo_path);
-        Storage::disk('public')->assertExists($report->photo_path);
+        $this->assertCount(3, $report->photoPaths());
+        $this->assertSame($report->photoPaths()[0], $report->photo_path);
+
+        foreach ($report->photoPaths() as $photoPath) {
+            Storage::disk('public')->assertExists($photoPath);
+        }
 
         $this->assertSame($before + 1, $koordinator->notifications()->count());
         $this->assertStringContainsString('Progres', $koordinator->notifications()->first()->data['message']);
+    }
+
+    public function test_laporan_menolak_lebih_dari_tiga_foto(): void
+    {
+        Storage::fake('public');
+
+        $relawan = $this->relawan();
+        $task = $this->tugasBaru(['status' => 'berjalan', 'quota' => 1, 'title' => 'Tugas Batas Foto']);
+        $assignment = $task->assignments()->create([
+            'volunteer_profile_id' => $relawan->volunteerProfile->id,
+            'status' => 'diterima',
+        ]);
+
+        $this->actingAs($relawan);
+
+        Livewire::test(TaskManager::class)
+            ->call('openReportModal', $task->id, 'progres')
+            ->set('reportNote', 'Empat foto harus ditolak.')
+            ->set('reportPhotos', [
+                UploadedFile::fake()->image('foto-1.jpg'),
+                UploadedFile::fake()->image('foto-2.jpg'),
+                UploadedFile::fake()->image('foto-3.jpg'),
+                UploadedFile::fake()->image('foto-4.jpg'),
+            ])
+            ->call('saveReport')
+            ->assertHasErrors(['reportPhotos']);
+
+        $this->assertSame(0, TaskReport::where('task_assignment_id', $assignment->id)->count());
+    }
+
+    public function test_relawan_dapat_mengubah_dan_menghapus_laporan_belum_dikonfirmasi(): void
+    {
+        Storage::fake('public');
+
+        $relawan = $this->relawan();
+        $task = $this->tugasBaru(['status' => 'berjalan', 'quota' => 1, 'title' => 'Tugas Ubah Hapus Laporan']);
+        $assignment = $task->assignments()->create([
+            'volunteer_profile_id' => $relawan->volunteerProfile->id,
+            'status' => 'diterima',
+        ]);
+
+        Storage::disk('public')->put('tasks/foto-lama-1.jpg', 'x');
+        Storage::disk('public')->put('tasks/foto-lama-2.jpg', 'x');
+
+        $report = TaskReport::create([
+            'task_assignment_id' => $assignment->id,
+            'type' => 'progres',
+            'lat' => $task->lat,
+            'lng' => $task->lng,
+            'note' => 'Catatan lama',
+            'photo_path' => 'tasks/foto-lama-1.jpg',
+            'photo_paths' => ['tasks/foto-lama-1.jpg', 'tasks/foto-lama-2.jpg'],
+        ]);
+
+        $this->actingAs($relawan);
+
+        Livewire::test(TaskManager::class)
+            ->call('editReport', $report->id)
+            ->assertSet('reportExistingPhotos', ['tasks/foto-lama-1.jpg', 'tasks/foto-lama-2.jpg'])
+            ->set('reportNote', 'Catatan sudah diperbarui')
+            ->call('removeExistingReportPhoto', 'tasks/foto-lama-1.jpg')
+            ->set('reportPhotos', [UploadedFile::fake()->image('foto-baru.jpg')])
+            ->call('updateReport')
+            ->assertHasNoErrors()
+            ->assertSet('showReportModal', false);
+
+        $report->refresh();
+
+        $this->assertSame('Catatan sudah diperbarui', $report->note);
+        $this->assertCount(2, $report->photoPaths());
+        $this->assertNotContains('tasks/foto-lama-1.jpg', $report->photoPaths());
+        Storage::disk('public')->assertMissing('tasks/foto-lama-1.jpg');
+        Storage::disk('public')->assertExists('tasks/foto-lama-2.jpg');
+
+        foreach ($report->photoPaths() as $photoPath) {
+            Storage::disk('public')->assertExists($photoPath);
+        }
+
+        Livewire::test(TaskManager::class)
+            ->call('requestDeleteReport', $report->id)
+            ->assertSet('showDeleteReportModal', true)
+            ->assertSee('Hapus laporan')
+            ->call('confirmDeleteReport')
+            ->assertSet('showDeleteReportModal', false);
+
+        $this->assertDatabaseMissing('task_reports', ['id' => $report->id]);
+
+        foreach ($report->photoPaths() as $photoPath) {
+            Storage::disk('public')->assertMissing($photoPath);
+        }
+    }
+
+    public function test_laporan_terkonfirmasi_tidak_dapat_diubah_atau_dihapus(): void
+    {
+        $relawan = $this->relawan();
+        $task = $this->tugasBaru(['status' => 'berjalan', 'quota' => 1, 'title' => 'Tugas Laporan Terkunci']);
+        $assignment = $task->assignments()->create([
+            'volunteer_profile_id' => $relawan->volunteerProfile->id,
+            'status' => 'selesai',
+        ]);
+
+        $report = TaskReport::create([
+            'task_assignment_id' => $assignment->id,
+            'type' => 'selesai',
+            'lat' => $task->lat,
+            'lng' => $task->lng,
+            'note' => 'Sudah dikonfirmasi.',
+            'confirmed_at' => now(),
+        ]);
+
+        $this->actingAs($relawan);
+
+        Livewire::test(TaskManager::class)
+            ->call('editReport', $report->id)
+            ->assertSet('showReportModal', false)
+            ->assertSet('notificationType', 'error');
+
+        Livewire::test(TaskManager::class)
+            ->call('requestDeleteReport', $report->id)
+            ->assertSet('showDeleteReportModal', false)
+            ->assertSet('notificationType', 'error');
+
+        $this->assertDatabaseHas('task_reports', ['id' => $report->id]);
+    }
+
+    public function test_tugas_dan_sos_selesai_otomatis_setelah_semua_laporan_selesai_dikonfirmasi(): void
+    {
+        $relawan = $this->relawan();
+        $otherProfile = VolunteerProfile::where('id', '!=', $relawan->volunteerProfile->id)
+            ->whereHas('user', fn ($query) => $query->where('role', 'relawan'))
+            ->firstOrFail();
+
+        $task = $this->tugasBaru([
+            'status' => 'berjalan',
+            'quota' => 2,
+            'sos_request_id' => 2,
+            'title' => 'Tugas Auto Selesai',
+        ]);
+
+        $firstAssignment = $task->assignments()->create([
+            'volunteer_profile_id' => $relawan->volunteerProfile->id,
+            'status' => 'selesai',
+        ]);
+        $secondAssignment = $task->assignments()->create([
+            'volunteer_profile_id' => $otherProfile->id,
+            'status' => 'selesai',
+        ]);
+
+        $firstReport = TaskReport::create([
+            'task_assignment_id' => $firstAssignment->id,
+            'type' => 'selesai',
+            'lat' => $task->lat,
+            'lng' => $task->lng,
+            'note' => 'Relawan pertama selesai.',
+        ]);
+        $secondReport = TaskReport::create([
+            'task_assignment_id' => $secondAssignment->id,
+            'type' => 'selesai',
+            'lat' => $task->lat,
+            'lng' => $task->lng,
+            'note' => 'Relawan kedua selesai.',
+        ]);
+
+        $this->actingAs($this->koordinator());
+
+        Livewire::test(TaskManager::class)
+            ->call('confirmReport', $firstReport->id);
+
+        $this->assertDatabaseHas('volunteer_tasks', ['id' => $task->id, 'status' => 'berjalan']);
+        $this->assertDatabaseHas('sos_requests', ['id' => 2, 'status' => 'baru']);
+
+        Livewire::test(TaskManager::class)
+            ->call('confirmReport', $secondReport->id);
+
+        $this->assertDatabaseHas('volunteer_tasks', ['id' => $task->id, 'status' => 'selesai']);
+        $this->assertDatabaseHas('sos_requests', ['id' => 2, 'status' => 'selesai']);
+        $this->assertDatabaseHas('task_assignments', ['id' => $firstAssignment->id, 'status' => 'selesai']);
+        $this->assertDatabaseHas('task_assignments', ['id' => $secondAssignment->id, 'status' => 'selesai']);
     }
 
     public function test_checkin_lebih_dari_satu_kilometer_menampilkan_peringatan(): void
@@ -848,6 +1034,30 @@ class VolunteerTaskTest extends TestCase
         Livewire::test(TaskManager::class)
             ->call('openDetail', $task->id)
             ->assertSee('>1 km');
+    }
+
+    public function test_modal_tambah_laporan_tampil_seperti_desain_peta_dan_kirim(): void
+    {
+        $relawan = $this->relawan();
+        $task = $this->tugasBaru(['status' => 'berjalan', 'quota' => 1, 'title' => 'Tugas Modal Laporan']);
+        $task->assignments()->create([
+            'volunteer_profile_id' => $relawan->volunteerProfile->id,
+            'status' => 'diterima',
+        ]);
+
+        $this->actingAs($relawan);
+
+        Livewire::test(TaskManager::class)
+            ->call('openReportModal', $task->id)
+            ->assertSet('showReportModal', true)
+            ->assertSet('reportType', 'checkin')
+            ->assertSee('Tambah Laporan')
+            ->assertSee('Jenis laporan')
+            ->assertSee('Foto')
+            ->assertSee('Kirim Laporan')
+            ->assertSee('Laporan dapat diubah atau dihapus selama belum dikonfirmasi koordinator.')
+            ->assertDontSee('Latitude')
+            ->assertDontSee('Gunakan lokasi GPS saat ini');
     }
 
     public function test_penolakan_penawaran_wajib_disertai_alasan(): void

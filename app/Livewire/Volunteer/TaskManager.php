@@ -104,7 +104,16 @@ class TaskManager extends Component
 
     public $reportLng = '';
 
-    public $reportPhoto = null;
+    public array $reportPhotos = [];
+
+    /** @var list<string> */
+    public array $reportExistingPhotos = [];
+
+    public bool $showDeleteReportModal = false;
+
+    public ?int $deletingReportId = null;
+
+    public string $deletingReportLabel = '';
 
     // Penolakan penawaran tugas
     public const DECLINE_REASONS = [
@@ -122,6 +131,8 @@ class TaskManager extends Component
     public string $declineReasonOption = '';
 
     public string $declineReasonOther = '';
+
+    public string $declineTaskTitle = '';
 
     private function currentUser(): User
     {
@@ -846,6 +857,7 @@ class TaskManager extends Component
 
         $this->resetValidation();
         $this->declineAssignmentId = $assignment->id;
+        $this->declineTaskTitle = (string) $assignment->volunteerTask?->title;
         $this->declineReasonOption = '';
         $this->declineReasonOther = '';
         $this->showDeclineModal = true;
@@ -855,6 +867,7 @@ class TaskManager extends Component
     {
         $this->showDeclineModal = false;
         $this->declineAssignmentId = null;
+        $this->declineTaskTitle = '';
         $this->declineReasonOption = '';
         $this->declineReasonOther = '';
     }
@@ -888,7 +901,7 @@ class TaskManager extends Component
         $this->notify('Penawaran tugas ditolak dengan alasan: '.$reason);
     }
 
-    public function openReportModal(int $taskId, string $type = 'progres'): void
+    public function openReportModal(int $taskId, string $type = 'checkin'): void
     {
         $assignment = $this->myAssignmentForTask($taskId);
 
@@ -906,7 +919,8 @@ class TaskManager extends Component
         $this->reportNote = '';
         $this->reportLat = '';
         $this->reportLng = '';
-        $this->reportPhoto = null;
+        $this->reportPhotos = [];
+        $this->reportExistingPhotos = [];
     }
 
     public function editReport(int $reportId): void
@@ -931,7 +945,27 @@ class TaskManager extends Component
         $this->reportNote = (string) $report->note;
         $this->reportLat = $report->lat !== null ? (string) $report->lat : '';
         $this->reportLng = $report->lng !== null ? (string) $report->lng : '';
-        $this->reportPhoto = null;
+        $this->reportPhotos = [];
+        $this->reportExistingPhotos = array_values(array_filter(
+            $report->photoPaths(),
+            fn (string $path) => Storage::disk('public')->exists($path)
+        ));
+    }
+
+    public function removeExistingReportPhoto(string $path): void
+    {
+        $this->reportExistingPhotos = array_values(array_filter(
+            $this->reportExistingPhotos,
+            fn (string $existing) => $existing !== $path
+        ));
+    }
+
+    public function removeNewReportPhoto(int $index): void
+    {
+        if (array_key_exists($index, $this->reportPhotos)) {
+            unset($this->reportPhotos[$index]);
+            $this->reportPhotos = array_values($this->reportPhotos);
+        }
     }
 
     public function closeReportModal(): void
@@ -942,7 +976,8 @@ class TaskManager extends Component
         $this->reportNote = '';
         $this->reportLat = '';
         $this->reportLng = '';
-        $this->reportPhoto = null;
+        $this->reportPhotos = [];
+        $this->reportExistingPhotos = [];
         $this->resetValidation();
     }
 
@@ -969,7 +1004,11 @@ class TaskManager extends Component
         $lat = is_numeric($this->reportLat) ? (float) $this->reportLat : (float) $task->lat;
         $lng = is_numeric($this->reportLng) ? (float) $this->reportLng : (float) $task->lng;
 
-        $photoPath = $this->reportPhoto?->store('tasks', 'public');
+        $paths = [];
+
+        foreach ($this->reportPhotos as $photo) {
+            $paths[] = $photo->store('tasks', 'public');
+        }
 
         $report = TaskReport::create([
             'task_assignment_id' => $assignment->id,
@@ -977,7 +1016,8 @@ class TaskManager extends Component
             'lat' => $lat,
             'lng' => $lng,
             'note' => trim($this->reportNote) !== '' ? trim($this->reportNote) : null,
-            'photo_path' => $photoPath,
+            'photo_path' => $paths[0] ?? null,
+            'photo_paths' => $paths !== [] ? $paths : null,
         ]);
 
         if ($this->reportType === 'selesai') {
@@ -1020,30 +1060,73 @@ class TaskManager extends Component
         $lat = is_numeric($this->reportLat) ? (float) $this->reportLat : (float) ($task?->lat ?? $report->lat);
         $lng = is_numeric($this->reportLng) ? (float) $this->reportLng : (float) ($task?->lng ?? $report->lng);
 
-        $photoPath = $report->photo_path;
+        $previousPaths = $report->photoPaths();
+        $keptPaths = array_values(array_intersect($previousPaths, $this->reportExistingPhotos));
+        $newPaths = [];
 
-        if ($this->reportPhoto) {
-            $photoPath = $this->reportPhoto->store('tasks', 'public');
-
-            if ($report->photo_path) {
-                Storage::disk('public')->delete($report->photo_path);
-            }
+        foreach ($this->reportPhotos as $photo) {
+            $newPaths[] = $photo->store('tasks', 'public');
         }
+
+        $paths = array_values(array_merge($keptPaths, $newPaths));
 
         $report->update([
             'type' => $this->reportType,
             'lat' => $lat,
             'lng' => $lng,
             'note' => trim($this->reportNote) !== '' ? trim($this->reportNote) : null,
-            'photo_path' => $photoPath,
+            'photo_path' => $paths[0] ?? null,
+            'photo_paths' => $paths !== [] ? $paths : null,
         ]);
+
+        foreach (array_diff($previousPaths, $paths) as $removedPath) {
+            Storage::disk('public')->delete($removedPath);
+        }
 
         if ($this->reportType === 'selesai') {
             $report->assignment?->update(['status' => 'selesai']);
+        } elseif ($report->assignment?->status === 'selesai') {
+            $report->assignment?->update(['status' => 'diterima']);
         }
 
         $this->closeReportModal();
         $this->notify('Laporan '.$report->typeLabel().' berhasil diperbarui.');
+    }
+
+    public function requestDeleteReport(int $reportId): void
+    {
+        $report = $this->ownReport($reportId);
+
+        if (! $report) {
+            return;
+        }
+
+        if ($report->isConfirmed()) {
+            $this->notify('Laporan yang sudah dikonfirmasi koordinator tidak dapat dihapus.', 'error');
+
+            return;
+        }
+
+        $this->deletingReportId = $report->id;
+        $this->deletingReportLabel = $report->typeLabel().' · '.$report->created_at?->format('H.i');
+        $this->showDeleteReportModal = true;
+    }
+
+    public function dismissDeleteReportModal(): void
+    {
+        $this->showDeleteReportModal = false;
+        $this->deletingReportId = null;
+        $this->deletingReportLabel = '';
+    }
+
+    public function confirmDeleteReport(): void
+    {
+        if (! $this->deletingReportId) {
+            return;
+        }
+
+        $this->deleteReport($this->deletingReportId);
+        $this->dismissDeleteReportModal();
     }
 
     public function deleteReport(int $reportId): void
@@ -1060,8 +1143,8 @@ class TaskManager extends Component
             return;
         }
 
-        if ($report->photo_path) {
-            Storage::disk('public')->delete($report->photo_path);
+        foreach ($report->photoPaths() as $photoPath) {
+            Storage::disk('public')->delete($photoPath);
         }
 
         if ($report->type === 'selesai') {
@@ -1094,7 +1177,83 @@ class TaskManager extends Component
 
         $report->update(['confirmed_at' => now()]);
 
+        $task = $report->assignment?->volunteerTask;
+
+        if ($task && $this->finalizeTaskFromReports($task)) {
+            $this->detailId = $task->id;
+            $this->notify("Laporan {$report->typeLabel()} dikonfirmasi. Seluruh relawan sudah menyelesaikan tugas, status tugas \"{$task->title}\" menjadi Selesai.");
+
+            return;
+        }
+
         $this->notify('Laporan '.$report->typeLabel().' dikonfirmasi.');
+    }
+
+    /**
+     * Tugas selesai otomatis bila setiap relawan yang menerima tugas sudah
+     * mengirim laporan selesai dan laporannya dikonfirmasi koordinator.
+     */
+    private function allDoneReportsConfirmed(VolunteerTask $task): bool
+    {
+        $assignments = $task->assignments()
+            ->whereIn('status', ['diterima', 'selesai'])
+            ->get();
+
+        if ($assignments->isEmpty()) {
+            return false;
+        }
+
+        return $assignments->every(
+            fn (TaskAssignment $assignment) => $assignment->reports()
+                ->where('type', 'selesai')
+                ->whereNotNull('confirmed_at')
+                ->exists()
+        );
+    }
+
+    private function finalizeTaskFromReports(VolunteerTask $task): bool
+    {
+        if (! in_array($task->status, ['terbuka', 'berjalan'], true) || ! $this->allDoneReportsConfirmed($task)) {
+            return false;
+        }
+
+        DB::transaction(function () use ($task) {
+            $task->assignments()
+                ->where('status', 'diterima')
+                ->update(['status' => 'selesai', 'updated_at' => now()]);
+
+            $task->assignments()
+                ->where('status', 'ditawarkan')
+                ->update([
+                    'status' => 'ditolak',
+                    'reject_reason' => 'Tugas sudah diselesaikan.',
+                    'updated_at' => now(),
+                ]);
+
+            $task->update(['status' => 'selesai']);
+
+            // SOS asal ikut selesai bila tidak ada tugas lain yang masih aktif.
+            if ($task->sos_request_id) {
+                $otherOpenTask = VolunteerTask::query()
+                    ->where('sos_request_id', $task->sos_request_id)
+                    ->whereIn('status', ['terbuka', 'berjalan'])
+                    ->exists();
+
+                if (! $otherOpenTask) {
+                    DB::table('sos_requests')
+                        ->where('id', $task->sos_request_id)
+                        ->update(['status' => 'selesai', 'updated_at' => now()]);
+                }
+            }
+
+            $task->assignments()
+                ->where('status', 'selesai')
+                ->with('volunteerProfile.user')
+                ->get()
+                ->each(fn (TaskAssignment $assignment) => $assignment->volunteerProfile?->user?->notify(new TaskUpdated($task)));
+        });
+
+        return true;
     }
 
     private function validateReport(): void
@@ -1102,20 +1261,23 @@ class TaskManager extends Component
         $this->reportLat = $this->reportLat === '' ? null : $this->reportLat;
         $this->reportLng = $this->reportLng === '' ? null : $this->reportLng;
 
+        $remainingSlots = max(0, 3 - count($this->reportExistingPhotos));
+
         $rules = [
             'reportType' => ['required', Rule::in(array_keys(self::REPORT_TYPES))],
             'reportNote' => [in_array($this->reportType, ['progres', 'selesai'], true) ? 'required' : 'nullable', 'string', 'max:1000'],
-            'reportLat' => [in_array($this->reportType, ['checkin'], true) ? 'required' : 'nullable', 'numeric', 'between:-90,90'],
-            'reportLng' => [in_array($this->reportType, ['checkin'], true) ? 'required' : 'nullable', 'numeric', 'between:-180,180'],
-            'reportPhoto' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'reportLat' => ['nullable', 'numeric', 'between:-90,90'],
+            'reportLng' => ['nullable', 'numeric', 'between:-180,180'],
+            'reportPhotos' => ['array', 'max:'.$remainingSlots],
+            'reportPhotos.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ];
 
         $this->validate($rules, [
             'reportType.required' => 'Jenis laporan wajib dipilih.',
             'reportNote.required' => 'Catatan laporan wajib diisi untuk progres atau selesai.',
-            'reportLat.required' => 'Lokasi GPS wajib diisi untuk check-in.',
-            'reportLng.required' => 'Lokasi GPS wajib diisi untuk check-in.',
-            'reportPhoto.image' => 'Foto harus berupa gambar.',
+            'reportPhotos.max' => 'Foto maksimal 3.',
+            'reportPhotos.*.image' => 'Foto harus berupa gambar.',
+            'reportPhotos.*.max' => 'Ukuran setiap foto maksimal 2 MB.',
         ]);
     }
 
