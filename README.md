@@ -126,6 +126,38 @@ graph TD
 
 ---
 
+## Deployment ke homelab
+
+Setiap push ke `main` memicu [workflow deploy](.github/workflows/deploy.yml). GitHub membangun image Linux AMD64, mengirimnya ke GHCR, lalu menguji migrasi pada MySQL kosong dan membuka halaman login. Setelah itu runner `vps-ivantans-resqhub` mengaktifkan image dengan digest yang sama di `/home/ivantans/apps/resqhub`. Worker antrean dan scheduler menjalankan versi aplikasi yang sama dengan web.
+
+Cloudflare Tunnel meneruskan hostname publik ke `http://resqhub-web:8080` melalui jaringan Docker `proxy`. Masuk ke server melalui Tailscale dengan `ssh vps-ivantans`. MySQL dan unggahan memakai volume `resqhub_mysql` dan `resqhub_uploads`.
+
+### Penyiapan server pertama
+
+1. Buat direktori `~/apps/resqhub` di VPS. Salin [contoh environment](deploy/env.production.example) ke `.env` di direktori itu dengan izin `600`. Tetapkan `APP_URL`, buat `APP_KEY` dan kedua kata sandi sekali, lalu pertahankan nilainya selama data digunakan. Isi SMTP untuk pengiriman surel pemulihan akun.
+2. Isi `TRUSTED_PROXIES` dengan alamat konektor dari `docker inspect cloudflared --format '{{(index .NetworkSettings.Networks "proxy").IPAddress}}'`. Perbarui nilai dan buat ulang layanan aplikasi bila alamat konektor berubah. Di tunnel yang sama, tambahkan rute aplikasi untuk hostname `APP_URL` dengan service `http://resqhub-web:8080`.
+3. Pasang runner dari checkout yang sudah ditinjau. Kunci runner hanya dapat menjalankan [skrip rilis](deploy/release.sh) dengan commit terbaru dari `main` dan digest image. Skrip menyimpan konfigurasi Docker di direktori sementara selama pull. Salin ulang skrip rilis ke VPS saat implementasinya berubah.
+
+   ```bash
+   scp deploy/{release,install-runner,runner-guard}.sh vps-ivantans:apps/resqhub/
+   gh api --method POST repos/SI48EXT-PPL-KelompokD/ResQHub/actions/runners/registration-token --jq .token |
+     ssh vps-ivantans 'cd ~/apps/resqhub && chmod 700 release.sh install-runner.sh && chmod 755 runner-guard.sh && ./install-runner.sh'
+   ```
+
+### Operasi
+
+Di VPS, jalankan `cd ~/apps/resqhub && docker compose ps` untuk melihat layanan dan `docker compose logs --tail 50 web worker scheduler` untuk melihat log. Migrasi produksi menggunakan `migrate --force`. Seeder demo hanya digunakan saat pengembangan.
+
+Setiap rilis menyimpan Compose beserta digest image di `releases/<commit>/<digest>/docker-compose.yml`. Jika pemeriksaan kesehatan gagal, skrip berusaha menjalankan image sebelumnya. Untuk kembali secara manual, pilih rilis yang kompatibel dengan skema database saat ini, lalu jalankan perintah berikut dari `~/apps/resqhub`. Cadangkan database dan unggahan sebelum perubahan skema yang memerlukan pemulihan data.
+
+```bash
+file="releases/<commit>/<digest>/docker-compose.yml"
+docker compose --project-directory "$PWD" --env-file .env -f "$file" up -d --wait &&
+  ln -sfn "$file" docker-compose.yml
+```
+
+---
+
 ## 🌿 Alur Kerja Git & Branching
 
 Untuk menjaga konsistensi pengerjaan tim dan menghindari konflik:
