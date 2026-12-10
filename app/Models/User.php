@@ -129,6 +129,21 @@ class User extends Authenticatable
         return $this->hasMany(Shelter::class, 'coordinator_id');
     }
 
+    public function coordinatedShelters(): HasMany
+    {
+        return $this->managedShelters();
+    }
+
+    public function goodsDonations(): HasMany
+    {
+        return $this->hasMany(GoodsDonation::class, 'donor_id');
+    }
+
+    public function donationReceipts(): HasMany
+    {
+        return $this->hasMany(DonationReceipt::class, 'received_by');
+    }
+
     public function canManageShelter(Shelter|int $shelter): bool
     {
         if ($this->isAdmin()) {
@@ -164,7 +179,7 @@ class User extends Authenticatable
             'modul_d' => in_array($this->role, ['koordinator', 'nakes', 'donatur']),
             'modul_e' => in_array($this->role, ['donatur']),
             'modul_f' => in_array($this->role, ['koordinator']),
-            'modul_g' => in_array($this->role, ['koordinator', 'relawan']),
+            'modul_g' => in_array($this->role, ['koordinator', 'relawan', 'nakes']),
             'users'   => false,
             default   => false,
         };
