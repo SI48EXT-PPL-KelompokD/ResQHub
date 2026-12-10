@@ -41,7 +41,40 @@
             <button type="submit" class="cursor-pointer rounded-lg bg-ink px-4 py-2.5 text-sm font-semibold text-white hover:bg-ink/85 focus:outline-none focus:ring-2 focus:ring-slate-300">Terapkan</button>
         </form>
 
-        <div class="overflow-x-auto rounded-2xl border border-line bg-white shadow-sm">
+        <div class="space-y-3 md:hidden">
+            @forelse ($packages as $package)
+                <article class="rounded-2xl border border-line bg-white p-4 shadow-sm">
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="min-w-0">
+                            <a href="{{ route('admin.packages.show', $package) }}" class="font-semibold leading-snug text-ink hover:text-brand-700">{{ $package->name }}</a>
+                            <p class="mt-0.5 text-xs text-slate-500">{{ $package->target_label }}</p>
+                        </div>
+                        <span class="shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold {{ $package->is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-line/60 text-ink/70' }}">{{ $package->is_active ? 'Aktif' : 'Nonaktif' }}</span>
+                    </div>
+                    @if ($package->description)<p class="mt-2 text-xs leading-5 text-slate-500">{{ $package->description }}</p>@endif
+                    <ul class="mt-3 space-y-1 rounded-xl bg-paper p-3 text-xs leading-5 text-ink/80">
+                        @foreach ($package->packageItems as $packageItem)
+                            <li class="flex justify-between gap-3"><span>{{ $packageItem->item?->name ?? 'Barang tidak tersedia' }}</span><span class="shrink-0 font-semibold">× {{ $packageItem->quantity }}</span></li>
+                        @endforeach
+                    </ul>
+                    <p class="mt-3 text-xs text-slate-500">Riwayat salur: <span class="font-semibold text-ink/85">{{ $package->distributions_count }} kali</span></p>
+                    <div class="mt-3 flex flex-wrap gap-2 border-t border-line/60 pt-3">
+                        <a href="{{ route('admin.packages.show', $package) }}" class="inline-flex min-h-10 items-center rounded-lg bg-brand-50 px-4 text-xs font-semibold text-brand-700 transition hover:bg-brand-100">Hitung</a>
+                        <a href="{{ route('admin.packages.edit', $package) }}" class="inline-flex min-h-10 items-center rounded-lg bg-line/60 px-4 text-xs font-semibold text-ink/85 transition hover:bg-line">Edit</a>
+                        @if ($package->is_active)
+                            <form method="POST" action="{{ route('admin.packages.destroy', $package) }}" onsubmit="return confirm('{{ $package->distributions_count > 0 ? 'Paket sudah pernah disalurkan dan akan dinonaktifkan. Lanjutkan?' : 'Hapus paket ini?' }}')">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" class="inline-flex min-h-10 cursor-pointer items-center rounded-lg bg-rose-50 px-4 text-xs font-semibold text-rose-700 transition hover:bg-rose-100">{{ $package->distributions_count > 0 ? 'Nonaktifkan' : 'Hapus' }}</button>
+                            </form>
+                        @endif
+                    </div>
+                </article>
+            @empty
+                <div class="rounded-2xl border border-line bg-white p-6 text-center"><p class="font-semibold text-ink/85">Belum ada paket bantuan</p><p class="mt-1 text-sm text-slate-500">Tambahkan paket pertama dengan minimal satu barang dan jumlahnya.</p></div>
+            @endforelse
+        </div>
+        <div class="hidden overflow-x-auto rounded-2xl border border-line bg-white shadow-sm md:block">
             <table class="w-full min-w-[760px] text-left text-sm">
                 <caption class="sr-only">Daftar paket bantuan standar</caption>
                 <thead class="bg-paper text-xs uppercase tracking-wide text-slate-500">

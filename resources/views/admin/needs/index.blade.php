@@ -34,7 +34,49 @@
             <button type="submit" class="cursor-pointer rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-ink/85">Terapkan filter</button>
         </form>
 
-        <div class="max-h-[70vh] overflow-auto rounded-2xl border border-line bg-white shadow-sm">
+        <div class="space-y-3 md:hidden">
+            @forelse ($needs as $need)
+                @php $progress = $need->progressPercent(); @endphp
+                <article class="rounded-2xl border border-line bg-white p-4 shadow-sm">
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="min-w-0">
+                            <p class="font-semibold leading-snug text-ink">{{ $need->item->name }}</p>
+                            <p class="mt-0.5 text-xs text-slate-500">{{ $need->shelter->name }}</p>
+                        </div>
+                        <span class="shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold {{ $need->priority === 'mendesak' ? 'bg-rose-50 text-rose-700' : ($need->priority === 'tinggi' ? 'bg-amber-50 text-amber-700' : 'bg-line/60 text-ink/70') }}">{{ $priorities[$need->priority] }}</span>
+                    </div>
+                    <div class="mt-3 grid grid-cols-2 gap-2 text-sm">
+                        <div class="rounded-xl bg-paper p-3"><p class="text-[11px] text-slate-500">Jumlah</p><p class="mt-0.5 font-semibold text-ink">{{ number_format($need->qty_needed) }} {{ $need->item->unit }}</p></div>
+                        <div class="rounded-xl bg-paper p-3"><p class="text-[11px] text-slate-500">Batas waktu</p><p class="mt-0.5 font-semibold text-ink">{{ $need->deadline?->format('d/m/Y') ?? 'Tidak ditentukan' }}</p></div>
+                    </div>
+                    <div class="mt-3">
+                        <div class="mb-1 flex items-center justify-between text-xs text-slate-500">
+                            <span>Dijanjikan {{ number_format($need->qty_pledged) }} · Terpenuhi {{ number_format($need->qty_fulfilled) }}</span>
+                            <span>{{ $progress['fulfilled'] + $progress['pledged'] }}%</span>
+                        </div>
+                        <div role="progressbar" aria-label="Progres pemenuhan kebutuhan" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ $progress['fulfilled'] + $progress['pledged'] }}" class="flex h-2 overflow-hidden rounded-full bg-line">
+                            <div class="h-2 bg-brand-600" style="width: {{ $progress['fulfilled'] }}%"></div>
+                            <div class="h-2 bg-brand-600/35" style="width: {{ $progress['pledged'] }}%"></div>
+                        </div>
+                        <p class="mt-1.5 text-xs text-slate-500">{{ $need->status === 'terbuka' ? number_format($need->remainingQuantity()).' tersisa' : 'Ditutup' }}</p>
+                    </div>
+                    @if ($need->status === 'terbuka')
+                        <div class="mt-4 space-y-2 border-t border-line/60 pt-4">
+                            <a href="{{ route('admin.needs.edit', $need) }}" class="inline-flex min-h-10 w-full items-center justify-center rounded-lg bg-brand-50 px-4 text-sm font-semibold text-brand-700 transition hover:bg-brand-100">Edit</a>
+                            <form method="POST" action="{{ route('admin.needs.destroy', $need) }}" class="flex flex-col gap-2 sm:flex-row">
+                                @csrf
+                                @method('DELETE')
+                                <input name="close_reason" required maxlength="255" placeholder="Alasan hapus/tutup" class="min-h-10 w-full rounded-lg border border-slate-300 px-3 text-sm focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20">
+                                <button type="submit" class="inline-flex min-h-10 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-rose-50 px-4 text-sm font-semibold text-rose-700 transition hover:bg-rose-100">Hapus/tutup</button>
+                            </form>
+                        </div>
+                    @endif
+                </article>
+            @empty
+                <p class="rounded-2xl border border-line bg-white p-6 text-center text-sm text-slate-500">Belum ada kebutuhan pada posko Anda.</p>
+            @endforelse
+        </div>
+        <div class="hidden max-h-[70vh] overflow-auto rounded-2xl border border-line bg-white shadow-sm md:block">
             <table class="w-full min-w-[960px] text-left text-sm">
                 <thead class="bg-paper text-xs uppercase text-slate-500">
                     <tr>
