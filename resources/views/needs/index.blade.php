@@ -58,9 +58,9 @@
                                 <span>Dijanjikan {{ number_format($need->qty_pledged) }} · Terpenuhi {{ number_format($need->qty_fulfilled) }} dari {{ number_format($need->qty_needed) }}</span>
                                 <span>{{ $progress['fulfilled'] + $progress['pledged'] }}%</span>
                             </div>
-                            <div class="flex h-2.5 overflow-hidden rounded-full bg-line">
+                            <div role="progressbar" aria-label="Progres pemenuhan kebutuhan" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ $progress['fulfilled'] + $progress['pledged'] }}" class="flex h-2.5 overflow-hidden rounded-full bg-line">
                                 <div class="rq-grow h-2.5 bg-brand-600" style="width: {{ $progress['fulfilled'] }}%"></div>
-                                <div class="rq-grow h-2.5 bg-brand-100" style="width: {{ $progress['pledged'] }}%"></div>
+                                <div class="rq-grow h-2.5 bg-brand-600/35" style="width: {{ $progress['pledged'] }}%"></div>
                             </div>
                         </div>
                         @php

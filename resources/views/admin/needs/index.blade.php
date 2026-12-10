@@ -82,9 +82,9 @@
                                             <span>Ditutup</span>
                                         @endif
                                     </div>
-                                    <div class="flex h-2 overflow-hidden rounded-full bg-line/60">
+                                    <div role="progressbar" aria-label="Progres pemenuhan kebutuhan" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ $progress['fulfilled'] + $progress['pledged'] }}" class="flex h-2 overflow-hidden rounded-full bg-line">
                                         <div class="h-2 bg-brand-600" style="width: {{ $progress['fulfilled'] }}%"></div>
-                                        <div class="h-2 bg-brand-100" style="width: {{ $progress['pledged'] }}%"></div>
+                                        <div class="h-2 bg-brand-600/35" style="width: {{ $progress['pledged'] }}%"></div>
                                     </div>
                                 </div>
                             </td>
