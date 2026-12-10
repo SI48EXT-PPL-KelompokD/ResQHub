@@ -11,7 +11,7 @@
                 <p class="mt-1 max-w-2xl text-sm text-slate-600">Susun komposisi bantuan yang bisa dihitung ulang untuk kebutuhan posko.</p>
             </div>
             <div class="flex flex-wrap gap-2">
-                <a href="{{ route('admin.needs.index') }}" class="cursor-pointer rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-200">Kebutuhan posko</a>
+                <a href="{{ route('admin.needs.index') }}" class="cursor-pointer rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-200">Kebutuhan posko</a>
                 <a href="{{ route('admin.packages.create') }}" class="cursor-pointer rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-200">Tambah paket</a>
             </div>
         </div>

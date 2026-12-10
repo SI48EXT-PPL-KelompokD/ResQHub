@@ -10,28 +10,28 @@
                 <p class="max-w-2xl text-sm text-slate-600">Catat kebutuhan nyata posko agar donatur dapat membantu berdasarkan prioritas dan progres pemenuhan.</p>
             </div>
             <div class="flex flex-wrap gap-3">
-                <a href="{{ route('needs.public') }}" class="rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Lihat papan publik</a>
+                <a href="{{ route('needs.public') }}" class="rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50">Lihat papan publik</a>
                 <div class="flex flex-wrap gap-2">
-                    <a href="{{ route('admin.packages.index') }}" class="rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Paket standar</a>
-                    <a href="{{ route('admin.needs.create') }}" class="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700">Tambah kebutuhan</a>
+                    <a href="{{ route('admin.packages.index') }}" class="rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50">Paket standar</a>
+                    <a href="{{ route('admin.needs.create') }}" class="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700">Tambah kebutuhan</a>
                 </div>
             </div>
         </div>
 
         <form method="GET" class="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-3">
-            <select name="status" class="cursor-pointer rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-100">
+            <select name="status" class="cursor-pointer rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100">
                 <option value="">Semua status</option>
                 @foreach ($statuses as $value => $label)
                     <option value="{{ $value }}" @selected(request('status') === $value)>{{ $label }}</option>
                 @endforeach
             </select>
-            <select name="priority" class="cursor-pointer rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-100">
+            <select name="priority" class="cursor-pointer rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100">
                 <option value="">Semua prioritas</option>
                 @foreach ($priorities as $value => $label)
                     <option value="{{ $value }}" @selected(request('priority') === $value)>{{ $label }}</option>
                 @endforeach
             </select>
-            <button type="submit" class="cursor-pointer rounded-lg bg-slate-800 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700">Terapkan filter</button>
+            <button type="submit" class="cursor-pointer rounded-lg bg-slate-800 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-700">Terapkan filter</button>
         </form>
 
         <div class="max-h-[70vh] overflow-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
