@@ -9,12 +9,10 @@
                 <h1 class="text-2xl font-bold text-ink">Kebutuhan Bantuan Posko</h1>
                 <p class="max-w-2xl text-sm text-ink/70">Catat kebutuhan nyata posko agar donatur dapat membantu berdasarkan prioritas dan progres pemenuhan.</p>
             </div>
-            <div class="flex flex-wrap gap-3">
-                <a href="{{ route('needs.public') }}" class="rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-ink/85 shadow-sm transition hover:bg-paper">Lihat papan publik</a>
-                <div class="flex flex-wrap gap-2">
-                    <a href="{{ route('admin.packages.index') }}" class="rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-ink/85 shadow-sm transition hover:bg-paper">Paket standar</a>
-                    <a href="{{ route('admin.needs.create') }}" class="rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700">Tambah kebutuhan</a>
-                </div>
+            <div class="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:gap-3">
+                <a href="{{ route('needs.public') }}" class="col-span-2 inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-ink/85 shadow-sm transition hover:bg-paper sm:col-span-1">Lihat papan publik</a>
+                <a href="{{ route('admin.packages.index') }}" class="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-ink/85 shadow-sm transition hover:bg-paper">Paket standar</a>
+                <a href="{{ route('admin.needs.create') }}" class="inline-flex items-center justify-center rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700">Tambah kebutuhan</a>
             </div>
         </div>
 
