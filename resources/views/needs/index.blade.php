@@ -34,7 +34,7 @@
                     @php
                         $progress = $need->progressPercent();
                     @endphp
-                    <article class="flex flex-col rounded-2xl border border-line bg-white p-6 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-lg">
+                    <article style="animation-delay: {{ $loop->index * 70 }}ms" class="rq-rise flex flex-col rounded-2xl border border-line bg-white p-6 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-lg">
                         <div class="flex items-start justify-between gap-4">
                             <div>
                                 <p class="text-sm font-semibold text-ink/70">{{ $need->shelter->name }}</p>
@@ -59,8 +59,8 @@
                                 <span>{{ $progress['fulfilled'] + $progress['pledged'] }}%</span>
                             </div>
                             <div class="flex h-2.5 overflow-hidden rounded-full bg-line">
-                                <div class="h-2.5 bg-brand-600" style="width: {{ $progress['fulfilled'] }}%"></div>
-                                <div class="h-2.5 bg-brand-100" style="width: {{ $progress['pledged'] }}%"></div>
+                                <div class="rq-grow h-2.5 bg-brand-600" style="width: {{ $progress['fulfilled'] }}%"></div>
+                                <div class="rq-grow h-2.5 bg-brand-100" style="width: {{ $progress['pledged'] }}%"></div>
                             </div>
                         </div>
                         @php

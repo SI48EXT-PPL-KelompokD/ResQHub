@@ -42,3 +42,34 @@
         @apply font-semibold text-brand-600 underline decoration-brand-600/30 underline-offset-4 hover:text-brand-700 hover:decoration-brand-700;
     }
 }
+
+@keyframes rq-rise {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+}
+
+@keyframes rq-grow {
+    from {
+        transform: scaleX(0);
+    }
+}
+
+@layer utilities {
+    .rq-rise {
+        animation: rq-rise 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+    }
+
+    .rq-grow {
+        transform-origin: left;
+        animation: rq-grow 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .rq-rise,
+    .rq-grow {
+        animation: none;
+    }
+}
