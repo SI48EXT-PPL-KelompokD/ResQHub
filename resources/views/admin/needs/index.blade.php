@@ -34,7 +34,7 @@
             <button type="submit" class="cursor-pointer rounded-lg bg-slate-800 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700">Terapkan filter</button>
         </form>
 
-        <div class="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div class="max-h-[70vh] overflow-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
             <table class="w-full min-w-[960px] text-left text-sm">
                 <thead class="bg-slate-50 text-xs uppercase text-slate-500">
                     <tr>
@@ -90,12 +90,12 @@
                             </td>
                             <td class="px-5 py-4">
                                 @if ($need->status === 'terbuka')
-                                    <a href="{{ route('admin.needs.edit', $need) }}" class="font-semibold text-blue-600 hover:text-blue-800">Edit</a>
+                                    <a href="{{ route('admin.needs.edit', $need) }}" class="inline-flex items-center rounded-lg bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 transition hover:bg-blue-100">Edit</a>
                                     <form method="POST" action="{{ route('admin.needs.destroy', $need) }}" class="mt-3 space-y-2">
                                         @csrf
                                         @method('DELETE')
                                         <input name="close_reason" required maxlength="255" placeholder="Alasan hapus/tutup" class="w-40 rounded-lg border border-slate-300 px-2.5 py-2 text-xs focus:border-blue-500 focus:ring-2 focus:ring-blue-100">
-                                        <button type="submit" class="block cursor-pointer font-semibold text-rose-600 hover:text-rose-800">Hapus/tutup</button>
+                                        <button type="submit" class="inline-flex cursor-pointer items-center rounded-lg bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-100">Hapus/tutup</button>
                                     </form>
                                 @else
                                     <span class="text-xs text-slate-400">Tidak ada aksi</span>

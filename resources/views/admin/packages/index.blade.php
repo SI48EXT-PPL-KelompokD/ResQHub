@@ -71,13 +71,13 @@
                             <td class="px-5 py-4 text-slate-700">{{ $package->distributions_count }} kali</td>
                             <td class="px-5 py-4">
                                 <div class="flex flex-wrap gap-x-3 gap-y-2">
-                                    <a href="{{ route('admin.packages.show', $package) }}" class="font-semibold text-blue-700 hover:text-blue-900 focus:outline-none focus:ring-2 focus:ring-blue-200">Hitung</a>
-                                    <a href="{{ route('admin.packages.edit', $package) }}" class="font-semibold text-slate-700 hover:text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-200">Edit</a>
+                                    <a href="{{ route('admin.packages.show', $package) }}" class="inline-flex items-center rounded-lg bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 transition hover:bg-blue-100 focus:outline-none focus:ring-2 focus:ring-blue-200">Hitung</a>
+                                    <a href="{{ route('admin.packages.edit', $package) }}" class="inline-flex items-center rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-200 focus:outline-none focus:ring-2 focus:ring-slate-200">Edit</a>
                                     @if ($package->is_active)
                                         <form method="POST" action="{{ route('admin.packages.destroy', $package) }}" onsubmit="return confirm('{{ $package->distributions_count > 0 ? 'Paket sudah pernah disalurkan dan akan dinonaktifkan. Lanjutkan?' : 'Hapus paket ini?' }}')">
                                             @csrf
                                             @method('DELETE')
-                                            <button type="submit" class="cursor-pointer font-semibold text-rose-700 hover:text-rose-900 focus:outline-none focus:ring-2 focus:ring-rose-200">{{ $package->distributions_count > 0 ? 'Nonaktifkan' : 'Hapus' }}</button>
+                                            <button type="submit" class="inline-flex cursor-pointer items-center rounded-lg bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-100 focus:outline-none focus:ring-2 focus:ring-rose-200">{{ $package->distributions_count > 0 ? 'Nonaktifkan' : 'Hapus' }}</button>
                                         </form>
                                     @endif
                                 </div>
