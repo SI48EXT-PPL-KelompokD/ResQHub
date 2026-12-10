@@ -103,7 +103,10 @@
                             </td>
                             <td class="px-5 py-4 text-ink/85">
                                 <p>{{ number_format($need->qty_needed) }} {{ $need->item->unit }}</p>
-                                <p class="mt-1 text-xs text-slate-500">Dijanjikan {{ number_format($need->qty_pledged) }} · Terpenuhi {{ number_format($need->qty_fulfilled) }}</p>
+                                <div class="mt-1.5 space-y-0.5 text-xs text-slate-500">
+                                    <p class="whitespace-nowrap">Dijanjikan {{ number_format($need->qty_pledged) }}</p>
+                                    <p class="whitespace-nowrap">Terpenuhi {{ number_format($need->qty_fulfilled) }}</p>
+                                </div>
                             </td>
                             <td class="px-5 py-4">
                                 <span class="rounded-full px-2.5 py-1 text-xs font-semibold {{ $need->priority === 'mendesak' ? 'bg-rose-50 text-rose-700' : ($need->priority === 'tinggi' ? 'bg-amber-50 text-amber-700' : 'bg-line/60 text-ink/70') }}">

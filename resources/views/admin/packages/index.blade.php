@@ -96,9 +96,11 @@
                             </td>
                             <td class="px-5 py-4 text-ink/85">{{ $package->target_label }}</td>
                             <td class="px-5 py-4 text-xs leading-6 text-ink/70">
-                                @foreach ($package->packageItems as $packageItem)
-                                    <div>{{ $packageItem->item?->name ?? 'Barang tidak tersedia' }} <span class="whitespace-nowrap font-semibold">× {{ $packageItem->quantity }}</span></div>
-                                @endforeach
+                                <ul class="w-56 space-y-1">
+                                    @foreach ($package->packageItems as $packageItem)
+                                        <li class="flex justify-between gap-3"><span>{{ $packageItem->item?->name ?? 'Barang tidak tersedia' }}</span><span class="shrink-0 whitespace-nowrap font-semibold">× {{ $packageItem->quantity }}</span></li>
+                                    @endforeach
+                                </ul>
                             </td>
                             <td class="px-5 py-4"><span class="rounded-full px-2.5 py-1 text-xs font-semibold {{ $package->is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-line/60 text-ink/70' }}">{{ $package->is_active ? 'Aktif' : 'Nonaktif' }}</span></td>
                             <td class="px-5 py-4 text-ink/85">{{ $package->distributions_count }} kali</td>
