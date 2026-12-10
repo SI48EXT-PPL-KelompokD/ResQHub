@@ -75,16 +75,16 @@
             @endforelse
         </div>
         <div class="hidden max-h-[70vh] overflow-auto rounded-2xl border border-line bg-white shadow-sm md:block">
-            <table class="w-full min-w-[960px] text-left text-sm">
+            <table class="w-full min-w-[860px] text-left text-sm">
                 <thead class="sticky top-0 z-10 bg-paper text-xs uppercase text-slate-500">
                     <tr>
-                        <th class="px-5 py-3">Posko</th>
-                        <th class="px-5 py-3">Barang</th>
-                        <th class="px-5 py-3">Jumlah</th>
-                        <th class="px-5 py-3">Prioritas</th>
-                        <th class="px-5 py-3">Batas waktu</th>
-                        <th class="px-5 py-3">Progres</th>
-                        <th class="px-5 py-3">Aksi</th>
+                        <th class="whitespace-nowrap px-4 py-3">Posko</th>
+                        <th class="whitespace-nowrap px-4 py-3">Barang</th>
+                        <th class="whitespace-nowrap px-4 py-3">Jumlah</th>
+                        <th class="whitespace-nowrap px-4 py-3">Prioritas</th>
+                        <th class="whitespace-nowrap px-4 py-3">Batas waktu</th>
+                        <th class="whitespace-nowrap px-4 py-3">Progres</th>
+                        <th class="whitespace-nowrap px-4 py-3">Aksi</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
@@ -93,29 +93,28 @@
                             $progress = $need->progressPercent();
                         @endphp
                         <tr class="align-top">
-                            <td class="px-5 py-4">
+                            <td class="px-4 py-5">
                                 <p class="font-semibold text-ink">{{ $need->shelter->name }}</p>
-                                <p class="mt-1 text-xs text-slate-500">{{ $need->shelter->address }}</p>
+                                <p class="mt-1 hidden text-xs text-slate-500 2xl:block">{{ $need->shelter->address }}</p>
                             </td>
-                            <td class="px-5 py-4">
+                            <td class="px-4 py-5">
                                 <p class="font-semibold text-ink">{{ $need->item->name }}</p>
-                                <p class="mt-1 text-xs text-slate-500">{{ $need->item->unit }}</p>
                             </td>
-                            <td class="px-5 py-4 text-ink/85">
+                            <td class="px-4 py-5 text-ink/85">
                                 <p>{{ number_format($need->qty_needed) }} {{ $need->item->unit }}</p>
                                 <div class="mt-1.5 space-y-0.5 text-xs text-slate-500">
                                     <p class="whitespace-nowrap">Dijanjikan {{ number_format($need->qty_pledged) }}</p>
                                     <p class="whitespace-nowrap">Terpenuhi {{ number_format($need->qty_fulfilled) }}</p>
                                 </div>
                             </td>
-                            <td class="px-5 py-4">
+                            <td class="px-4 py-5">
                                 <span class="rounded-full px-2.5 py-1 text-xs font-semibold {{ $need->priority === 'mendesak' ? 'bg-rose-50 text-rose-700' : ($need->priority === 'tinggi' ? 'bg-amber-50 text-amber-700' : 'bg-line/60 text-ink/70') }}">
                                     {{ $priorities[$need->priority] }}
                                 </span>
                                 <p class="mt-2 text-xs text-slate-500">{{ ucfirst($need->status) }}</p>
                             </td>
-                            <td class="px-5 py-4 text-ink/85">{{ $need->deadline?->format('d/m/Y') ?? 'Tidak ditentukan' }}</td>
-                            <td class="px-5 py-4">
+                            <td class="px-4 py-5 text-ink/85">{{ $need->deadline?->format('d/m/Y') ?? 'Tidak ditentukan' }}</td>
+                            <td class="px-4 py-5">
                                 <div class="min-w-32">
                                     <div class="mb-1 flex items-center justify-between text-xs text-slate-500">
                                         <span>{{ $progress['fulfilled'] + $progress['pledged'] }}%</span>
@@ -131,7 +130,7 @@
                                     </div>
                                 </div>
                             </td>
-                            <td class="px-5 py-4">
+                            <td class="px-4 py-5">
                                 @if ($need->status === 'terbuka')
                                     <a href="{{ route('admin.needs.edit', $need) }}" class="rq-action inline-flex items-center rounded-lg bg-brand-50 px-3 py-1.5 text-xs font-semibold text-brand-700 transition hover:bg-brand-100">Edit</a>
                                     <form method="POST" action="{{ route('admin.needs.destroy', $need) }}" class="mt-3 space-y-2">
