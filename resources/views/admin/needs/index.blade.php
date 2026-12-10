@@ -76,7 +76,11 @@
                                 <div class="min-w-32">
                                     <div class="mb-1 flex items-center justify-between text-xs text-slate-500">
                                         <span>{{ $progress['fulfilled'] + $progress['pledged'] }}%</span>
-                                        <span>{{ number_format($need->remainingQuantity()) }} tersisa</span>
+                                        @if ($need->status === 'terbuka')
+                                            <span>{{ number_format($need->remainingQuantity()) }} tersisa</span>
+                                        @else
+                                            <span>Ditutup</span>
+                                        @endif
                                     </div>
                                     <div class="flex h-2 overflow-hidden rounded-full bg-slate-100">
                                         <div class="h-2 bg-blue-600" style="width: {{ $progress['fulfilled'] }}%"></div>
