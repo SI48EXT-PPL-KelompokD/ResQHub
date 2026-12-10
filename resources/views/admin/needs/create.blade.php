@@ -58,8 +58,8 @@
             </div>
 
             <div class="mt-6 flex flex-wrap justify-end gap-3">
-                <a href="{{ route('admin.needs.index') }}" class="rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-ink/85 shadow-sm transition hover:bg-paper">Batal</a>
-                <button type="submit" class="cursor-pointer rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700">Simpan kebutuhan</button>
+                <a href="{{ route('admin.needs.index') }}" class="rq-action rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-ink/85 shadow-sm transition hover:bg-paper">Batal</a>
+                <button type="submit" class="rq-action cursor-pointer rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700">Simpan kebutuhan</button>
             </div>
         </form>
     </div>

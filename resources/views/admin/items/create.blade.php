@@ -43,7 +43,7 @@
                     @error('min_threshold')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
                 </div>
                 </div>
-                <button class="mt-6 w-full cursor-pointer rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-600/20">Simpan barang</button>
+                <button class="rq-action mt-6 w-full cursor-pointer rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-600/20">Simpan barang</button>
             </form>
 
             <div class="lg:col-span-2 rounded-2xl bg-white p-6 shadow-sm border border-line">

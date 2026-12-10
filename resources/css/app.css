@@ -69,7 +69,29 @@
 
 @media (prefers-reduced-motion: reduce) {
     .rq-rise,
-    .rq-grow {
+    .rq-grow,
+    .rq-action,
+    .rq-action:hover,
+    .rq-action:active {
         animation: none;
+        transform: none;
+        transition: none;
+    }
+}
+
+@layer components {
+    .rq-action {
+        transition-property: transform, box-shadow, background-color, border-color, color;
+        transition-duration: 200ms;
+        transition-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
+    }
+
+    .rq-action:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 6px 16px -8px rgb(15 42 82 / 0.35);
+    }
+
+    .rq-action:active {
+        transform: translateY(0) scale(0.97);
     }
 }

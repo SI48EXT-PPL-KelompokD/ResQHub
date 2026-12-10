@@ -11,8 +11,8 @@
                 <p class="mt-1 max-w-2xl text-sm text-ink/70">Susun komposisi bantuan yang bisa dihitung ulang untuk kebutuhan posko.</p>
             </div>
             <div class="flex flex-wrap gap-2">
-                <a href="{{ route('admin.needs.index') }}" class="cursor-pointer rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-ink/85 shadow-sm transition hover:bg-paper focus:outline-none focus:ring-2 focus:ring-brand-600/20">Kebutuhan posko</a>
-                <a href="{{ route('admin.packages.create') }}" class="cursor-pointer rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-600/20">Tambah paket</a>
+                <a href="{{ route('admin.needs.index') }}" class="rq-action cursor-pointer rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-ink/85 shadow-sm transition hover:bg-paper focus:outline-none focus:ring-2 focus:ring-brand-600/20">Kebutuhan posko</a>
+                <a href="{{ route('admin.packages.create') }}" class="rq-action cursor-pointer rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-600/20">Tambah paket</a>
             </div>
         </div>
 
@@ -38,7 +38,7 @@
                     <option value="nonaktif" @selected(request('status') === 'nonaktif')>Nonaktif</option>
                 </select>
             </div>
-            <button type="submit" class="cursor-pointer rounded-lg bg-ink px-4 py-2.5 text-sm font-semibold text-white hover:bg-ink/85 focus:outline-none focus:ring-2 focus:ring-slate-300">Terapkan</button>
+            <button type="submit" class="rq-action cursor-pointer rounded-lg bg-ink px-4 py-2.5 text-sm font-semibold text-white hover:bg-ink/85 focus:outline-none focus:ring-2 focus:ring-slate-300">Terapkan</button>
         </form>
 
         <div class="space-y-3 md:hidden">
@@ -59,13 +59,13 @@
                     </ul>
                     <p class="mt-3 text-xs text-slate-500">Riwayat salur: <span class="font-semibold text-ink/85">{{ $package->distributions_count }} kali</span></p>
                     <div class="mt-3 flex flex-wrap gap-2 border-t border-line/60 pt-3">
-                        <a href="{{ route('admin.packages.show', $package) }}" class="inline-flex min-h-10 items-center rounded-lg bg-brand-50 px-4 text-xs font-semibold text-brand-700 transition hover:bg-brand-100">Hitung</a>
-                        <a href="{{ route('admin.packages.edit', $package) }}" class="inline-flex min-h-10 items-center rounded-lg bg-line/60 px-4 text-xs font-semibold text-ink/85 transition hover:bg-line">Edit</a>
+                        <a href="{{ route('admin.packages.show', $package) }}" class="rq-action inline-flex min-h-10 items-center rounded-lg bg-brand-50 px-4 text-xs font-semibold text-brand-700 transition hover:bg-brand-100">Hitung</a>
+                        <a href="{{ route('admin.packages.edit', $package) }}" class="rq-action inline-flex min-h-10 items-center rounded-lg bg-line/60 px-4 text-xs font-semibold text-ink/85 transition hover:bg-line">Edit</a>
                         @if ($package->is_active)
                             <form method="POST" action="{{ route('admin.packages.destroy', $package) }}" onsubmit="return confirm('{{ $package->distributions_count > 0 ? 'Paket sudah pernah disalurkan dan akan dinonaktifkan. Lanjutkan?' : 'Hapus paket ini?' }}')">
                                 @csrf
                                 @method('DELETE')
-                                <button type="submit" class="inline-flex min-h-10 cursor-pointer items-center rounded-lg bg-rose-50 px-4 text-xs font-semibold text-rose-700 transition hover:bg-rose-100">{{ $package->distributions_count > 0 ? 'Nonaktifkan' : 'Hapus' }}</button>
+                                <button type="submit" class="rq-action inline-flex min-h-10 cursor-pointer items-center rounded-lg bg-rose-50 px-4 text-xs font-semibold text-rose-700 transition hover:bg-rose-100">{{ $package->distributions_count > 0 ? 'Nonaktifkan' : 'Hapus' }}</button>
                             </form>
                         @endif
                     </div>
@@ -104,13 +104,13 @@
                             <td class="px-5 py-4 text-ink/85">{{ $package->distributions_count }} kali</td>
                             <td class="px-5 py-4">
                                 <div class="flex flex-wrap gap-x-3 gap-y-2">
-                                    <a href="{{ route('admin.packages.show', $package) }}" class="inline-flex items-center rounded-lg bg-brand-50 px-3 py-1.5 text-xs font-semibold text-brand-700 transition hover:bg-brand-100 focus:outline-none focus:ring-2 focus:ring-brand-600/20">Hitung</a>
-                                    <a href="{{ route('admin.packages.edit', $package) }}" class="inline-flex items-center rounded-lg bg-line/60 px-3 py-1.5 text-xs font-semibold text-ink/85 transition hover:bg-line focus:outline-none focus:ring-2 focus:ring-slate-200">Edit</a>
+                                    <a href="{{ route('admin.packages.show', $package) }}" class="rq-action inline-flex items-center rounded-lg bg-brand-50 px-3 py-1.5 text-xs font-semibold text-brand-700 transition hover:bg-brand-100 focus:outline-none focus:ring-2 focus:ring-brand-600/20">Hitung</a>
+                                    <a href="{{ route('admin.packages.edit', $package) }}" class="rq-action inline-flex items-center rounded-lg bg-line/60 px-3 py-1.5 text-xs font-semibold text-ink/85 transition hover:bg-line focus:outline-none focus:ring-2 focus:ring-slate-200">Edit</a>
                                     @if ($package->is_active)
                                         <form method="POST" action="{{ route('admin.packages.destroy', $package) }}" onsubmit="return confirm('{{ $package->distributions_count > 0 ? 'Paket sudah pernah disalurkan dan akan dinonaktifkan. Lanjutkan?' : 'Hapus paket ini?' }}')">
                                             @csrf
                                             @method('DELETE')
-                                            <button type="submit" class="inline-flex cursor-pointer items-center rounded-lg bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-100 focus:outline-none focus:ring-2 focus:ring-rose-200">{{ $package->distributions_count > 0 ? 'Nonaktifkan' : 'Hapus' }}</button>
+                                            <button type="submit" class="rq-action inline-flex cursor-pointer items-center rounded-lg bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-100 focus:outline-none focus:ring-2 focus:ring-rose-200">{{ $package->distributions_count > 0 ? 'Nonaktifkan' : 'Hapus' }}</button>
                                         </form>
                                     @endif
                                 </div>

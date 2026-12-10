@@ -10,9 +10,9 @@
                 <p class="max-w-2xl text-sm text-ink/70">Catat kebutuhan nyata posko agar donatur dapat membantu berdasarkan prioritas dan progres pemenuhan.</p>
             </div>
             <div class="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:gap-3">
-                <a href="{{ route('needs.public') }}" class="col-span-2 inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-ink/85 shadow-sm transition hover:bg-paper sm:col-span-1">Lihat papan publik</a>
-                <a href="{{ route('admin.packages.index') }}" class="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-ink/85 shadow-sm transition hover:bg-paper">Paket standar</a>
-                <a href="{{ route('admin.needs.create') }}" class="inline-flex items-center justify-center rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700">Tambah kebutuhan</a>
+                <a href="{{ route('needs.public') }}" class="rq-action col-span-2 inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-ink/85 shadow-sm transition hover:bg-paper sm:col-span-1">Lihat papan publik</a>
+                <a href="{{ route('admin.packages.index') }}" class="rq-action inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-ink/85 shadow-sm transition hover:bg-paper">Paket standar</a>
+                <a href="{{ route('admin.needs.create') }}" class="rq-action inline-flex items-center justify-center rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700">Tambah kebutuhan</a>
             </div>
         </div>
 
@@ -29,7 +29,7 @@
                     <option value="{{ $value }}" @selected(request('priority') === $value)>{{ $label }}</option>
                 @endforeach
             </select>
-            <button type="submit" class="cursor-pointer rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-ink/85">Terapkan filter</button>
+            <button type="submit" class="rq-action cursor-pointer rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-ink/85">Terapkan filter</button>
         </form>
 
         <div class="space-y-3 md:hidden">
@@ -60,12 +60,12 @@
                     </div>
                     @if ($need->status === 'terbuka')
                         <div class="mt-4 space-y-2 border-t border-line/60 pt-4">
-                            <a href="{{ route('admin.needs.edit', $need) }}" class="inline-flex min-h-10 w-full items-center justify-center rounded-lg bg-brand-50 px-4 text-sm font-semibold text-brand-700 transition hover:bg-brand-100">Edit</a>
+                            <a href="{{ route('admin.needs.edit', $need) }}" class="rq-action inline-flex min-h-10 w-full items-center justify-center rounded-lg bg-brand-50 px-4 text-sm font-semibold text-brand-700 transition hover:bg-brand-100">Edit</a>
                             <form method="POST" action="{{ route('admin.needs.destroy', $need) }}" class="flex flex-col gap-2 sm:flex-row">
                                 @csrf
                                 @method('DELETE')
                                 <input name="close_reason" required maxlength="255" placeholder="Alasan hapus/tutup" class="min-h-10 w-full rounded-lg border border-slate-300 px-3 text-sm focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20">
-                                <button type="submit" class="inline-flex min-h-10 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-rose-50 px-4 text-sm font-semibold text-rose-700 transition hover:bg-rose-100">Hapus/tutup</button>
+                                <button type="submit" class="rq-action inline-flex min-h-10 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-rose-50 px-4 text-sm font-semibold text-rose-700 transition hover:bg-rose-100">Hapus/tutup</button>
                             </form>
                         </div>
                     @endif
@@ -130,12 +130,12 @@
                             </td>
                             <td class="px-5 py-4">
                                 @if ($need->status === 'terbuka')
-                                    <a href="{{ route('admin.needs.edit', $need) }}" class="inline-flex items-center rounded-lg bg-brand-50 px-3 py-1.5 text-xs font-semibold text-brand-700 transition hover:bg-brand-100">Edit</a>
+                                    <a href="{{ route('admin.needs.edit', $need) }}" class="rq-action inline-flex items-center rounded-lg bg-brand-50 px-3 py-1.5 text-xs font-semibold text-brand-700 transition hover:bg-brand-100">Edit</a>
                                     <form method="POST" action="{{ route('admin.needs.destroy', $need) }}" class="mt-3 space-y-2">
                                         @csrf
                                         @method('DELETE')
                                         <input name="close_reason" required maxlength="255" placeholder="Alasan hapus/tutup" class="w-40 rounded-lg border border-slate-300 px-2.5 py-2 text-xs focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20">
-                                        <button type="submit" class="inline-flex cursor-pointer items-center rounded-lg bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-100">Hapus/tutup</button>
+                                        <button type="submit" class="rq-action inline-flex cursor-pointer items-center rounded-lg bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-100">Hapus/tutup</button>
                                     </form>
                                 @else
                                     <span class="text-xs text-slate-400">Tidak ada aksi</span>
