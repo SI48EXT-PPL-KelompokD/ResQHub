@@ -1,0 +1,85 @@
+name: Deploy ResQHub
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: resqhub-production
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  test:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/tests.yml
+    permissions:
+      contents: read
+
+  build:
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      digest: ${{ steps.image.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build dan publish image untuk VPS
+        id: image
+        uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7.3.0
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ghcr.io/si48ext-ppl-kelompokd/resqhub:main-${{ github.sha }}
+            ghcr.io/si48ext-ppl-kelompokd/resqhub:main-latest
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+
+      - name: Uji image dan migrasi pada MySQL kosong
+        env:
+          RESQHUB_IMAGE: ghcr.io/si48ext-ppl-kelompokd/resqhub@${{ steps.image.outputs.digest }}
+          PROXY_NETWORK: resqhub-ci-proxy
+          TRUSTED_PROXIES: 127.0.0.1
+          APP_URL: https://resqhub.example
+        run: |
+          export APP_KEY="base64:$(openssl rand -base64 32)"
+          export DB_PASSWORD="$(openssl rand -hex 32)" MYSQL_ROOT_PASSWORD="$(openssl rand -hex 32)"
+          docker network create "$PROXY_NETWORK"
+          docker compose up -d --wait --wait-timeout 180 db
+          docker compose run --rm -T --no-deps web php artisan migrate --force --no-interaction
+          docker compose up -d --wait --wait-timeout 180
+          docker compose exec -T web curl -fsS -o /dev/null http://127.0.0.1:8080/login
+          docker compose exec -T web sh -ec '
+            cp database/seeders/fixtures/report.jpg storage/app/public/ci-report.jpg
+            curl -fsS http://127.0.0.1:8080/storage/ci-report.jpg -o /tmp/ci-served.jpg
+            cmp database/seeders/fixtures/report.jpg /tmp/ci-served.jpg
+          '
+
+  deploy:
+    needs: build
+    runs-on: [self-hosted, vps-ivantans, resqhub]
+    timeout-minutes: 12
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - name: Migrasi, jalankan layanan dan periksa kesehatan
+        env:
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IMAGE_DIGEST: ${{ needs.build.outputs.digest }}
+        run: |
+          printf '%s\n' "$GITHUB_ACTOR" "$REGISTRY_TOKEN" |
+            ssh -T -o BatchMode=yes -o StrictHostKeyChecking=yes resqhub-deploy "$GITHUB_SHA $IMAGE_DIGEST"
