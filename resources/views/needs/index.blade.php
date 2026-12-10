@@ -3,7 +3,7 @@
         <div class="mx-auto max-w-7xl space-y-8">
             <header>
                 <h1 class="text-3xl font-extrabold tracking-tight text-ink">Papan Kebutuhan Bantuan</h1>
-                <p class="mt-2 text-[15px] text-slate-700">Kebutuhan terbuka dari posko, diurutkan dari yang paling mendesak.</p>
+                <p class="mt-2 text-[15px] text-ink/85">Kebutuhan terbuka dari posko, diurutkan dari yang paling mendesak.</p>
             </header>
 
             <form method="GET" class="grid min-w-0 gap-3 border border-line bg-white p-4 sm:grid-cols-2 lg:grid-cols-5">
@@ -34,23 +34,23 @@
                     @php
                         $progress = $need->progressPercent();
                     @endphp
-                    <article class="flex flex-col rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-lg">
+                    <article class="flex flex-col rounded-2xl border border-line bg-white p-6 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-lg">
                         <div class="flex items-start justify-between gap-4">
                             <div>
-                                <p class="text-sm font-semibold text-slate-600">{{ $need->shelter->name }}</p>
-                                <h2 class="mt-1 text-lg font-bold text-slate-900">{{ $need->item->name }}</h2>
+                                <p class="text-sm font-semibold text-ink/70">{{ $need->shelter->name }}</p>
+                                <h2 class="mt-1 text-lg font-bold text-ink">{{ $need->item->name }}</h2>
                                 <p class="mt-1 text-sm text-slate-500">{{ $need->shelter->address }}</p>
                             </div>
-                            <span class="shrink-0 rounded-full px-3 py-1 text-xs font-semibold ring-1 ring-inset ring-current/20 {{ $need->priority === 'mendesak' ? 'bg-rose-50 text-rose-700' : ($need->priority === 'tinggi' ? 'bg-amber-50 text-amber-700' : 'bg-slate-100 text-slate-600') }}">{{ $priorities[$need->priority] }}</span>
+                            <span class="shrink-0 rounded-full px-3 py-1 text-xs font-semibold ring-1 ring-inset ring-current/20 {{ $need->priority === 'mendesak' ? 'bg-rose-50 text-rose-700' : ($need->priority === 'tinggi' ? 'bg-amber-50 text-amber-700' : 'bg-line/60 text-ink/70') }}">{{ $priorities[$need->priority] }}</span>
                         </div>
                         <div class="mt-5 grid grid-cols-2 gap-3 text-sm">
-                            <div class="rounded-xl bg-slate-50 p-3">
+                            <div class="rounded-xl bg-paper p-3">
                                 <p class="text-xs text-slate-500">Kebutuhan</p>
-                                <p class="mt-1 font-semibold text-slate-800">{{ number_format($need->qty_needed) }} {{ $need->item->unit }}</p>
+                                <p class="mt-1 font-semibold text-ink">{{ number_format($need->qty_needed) }} {{ $need->item->unit }}</p>
                             </div>
-                            <div class="rounded-xl bg-slate-50 p-3">
+                            <div class="rounded-xl bg-paper p-3">
                                 <p class="text-xs text-slate-500">Batas waktu</p>
-                                <p class="mt-1 font-semibold text-slate-800">{{ $need->deadline?->format('d/m/Y') ?? 'Tidak ditentukan' }}</p>
+                                <p class="mt-1 font-semibold text-ink">{{ $need->deadline?->format('d/m/Y') ?? 'Tidak ditentukan' }}</p>
                             </div>
                         </div>
                         <div class="mt-5">
@@ -58,17 +58,17 @@
                                 <span>Dijanjikan {{ number_format($need->qty_pledged) }} · Terpenuhi {{ number_format($need->qty_fulfilled) }} dari {{ number_format($need->qty_needed) }}</span>
                                 <span>{{ $progress['fulfilled'] + $progress['pledged'] }}%</span>
                             </div>
-                            <div class="flex h-2.5 overflow-hidden rounded-full bg-slate-200">
+                            <div class="flex h-2.5 overflow-hidden rounded-full bg-line">
                                 <div class="h-2.5 bg-brand-600" style="width: {{ $progress['fulfilled'] }}%"></div>
-                                <div class="h-2.5 bg-blue-300" style="width: {{ $progress['pledged'] }}%"></div>
+                                <div class="h-2.5 bg-brand-100" style="width: {{ $progress['pledged'] }}%"></div>
                             </div>
                         </div>
                         @php
                             $stillNeeded = max(0, $need->qty_needed - $need->qty_fulfilled - $need->qty_pledged);
                             $canDonate = $stillNeeded > 0 && (auth()->guest() || auth()->user()->isDonatur());
                         @endphp
-                        <div class="mt-5 flex items-center justify-between gap-4 border-t border-slate-100 pt-4">
-                            <p class="text-sm text-slate-700">
+                        <div class="mt-5 flex items-center justify-between gap-4 border-t border-line/60 pt-4">
+                            <p class="text-sm text-ink/85">
                                 @if ($stillNeeded > 0)
                                     Masih dibutuhkan <strong class="font-bold text-ink tabular-nums">{{ number_format($stillNeeded, 0, ',', '.') }} {{ $need->item->unit }}</strong>
                                 @else
