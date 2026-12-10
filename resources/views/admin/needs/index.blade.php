@@ -76,7 +76,7 @@
         </div>
         <div class="hidden max-h-[70vh] overflow-auto rounded-2xl border border-line bg-white shadow-sm md:block">
             <table class="w-full min-w-[960px] text-left text-sm">
-                <thead class="bg-paper text-xs uppercase text-slate-500">
+                <thead class="sticky top-0 z-10 bg-paper text-xs uppercase text-slate-500">
                     <tr>
                         <th class="px-5 py-3">Posko</th>
                         <th class="px-5 py-3">Barang</th>

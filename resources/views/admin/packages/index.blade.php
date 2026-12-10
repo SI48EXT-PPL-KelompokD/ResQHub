@@ -97,7 +97,7 @@
                             <td class="px-5 py-4 text-ink/85">{{ $package->target_label }}</td>
                             <td class="px-5 py-4 text-xs leading-6 text-ink/70">
                                 @foreach ($package->packageItems as $packageItem)
-                                    <div>{{ $packageItem->item?->name ?? 'Barang tidak tersedia' }} <span class="font-semibold">× {{ $packageItem->quantity }}</span></div>
+                                    <div>{{ $packageItem->item?->name ?? 'Barang tidak tersedia' }} <span class="whitespace-nowrap font-semibold">× {{ $packageItem->quantity }}</span></div>
                                 @endforeach
                             </td>
                             <td class="px-5 py-4"><span class="rounded-full px-2.5 py-1 text-xs font-semibold {{ $package->is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-line/60 text-ink/70' }}">{{ $package->is_active ? 'Aktif' : 'Nonaktif' }}</span></td>
