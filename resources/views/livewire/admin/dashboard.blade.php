@@ -243,6 +243,29 @@
                 @endif
             @endisset
 
+            {{-- Titik kumpul evakuasi: koordinator (PBI-06) --}}
+            @isset($assemblyPoints)
+                <section class="{{ $panel }}">
+                    <div class="{{ $panelHead }}">
+                        <h2 class="{{ $panelTitle }}">Titik kumpul evakuasi</h2>
+                        <a href="{{ route('admin.assembly-points') }}" wire:navigate class="rq-link text-sm">Kelola titik kumpul</a>
+                    </div>
+                    <ul class="divide-y divide-slate-200">
+                        @forelse ($assemblyPoints as $point)
+                            <li wire:key="assembly-point-{{ $point->id }}" class="flex items-center justify-between gap-4 px-5 py-3">
+                                <div class="min-w-0">
+                                    <p class="font-semibold text-ink">{{ $point->name }}</p>
+                                    <p class="mt-0.5 truncate text-[13px] text-slate-600">Kapasitas {{ number_format($point->capacity, 0, ',', '.') }} jiwa{{ $point->shelter ? ' · menuju '.$point->shelter->name : '' }}</p>
+                                </div>
+                                <span class="shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold {{ $point->status === 'aktif' ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800' }}">{{ $point->status_label }}</span>
+                            </li>
+                        @empty
+                            <li class="px-5 py-8 text-center text-sm text-slate-600">Belum ada titik kumpul pada kejadian aktif.</li>
+                        @endforelse
+                    </ul>
+                </section>
+            @endisset
+
             {{-- Stok menipis: admin dan koordinator --}}
             @isset($lowStocks)
                 <section class="{{ $panel }}">
