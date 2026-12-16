@@ -38,6 +38,10 @@ class AidNeedForm extends Component
         $this->item_id = request()->query('item_id', '');
         $this->shelter_id = request()->query('shelter_id', '');
 
+        if ($this->shelter_id && ! $user->canManageShelter((int) $this->shelter_id)) {
+            abort(403, 'Anda tidak berwenang mengajukan kebutuhan untuk posko ini.');
+        }
+
         // Jika user koordinator dan posko belum dipilih, defaultkan ke poskonya
         if (! $this->shelter_id && $user->isKoordinator()) {
             $first = Shelter::where('coordinator_id', $user->id)->first();
@@ -83,27 +87,39 @@ class AidNeedForm extends Component
 
     public function submit()
     {
+        if ($this->deadline === '') {
+            $this->deadline = null;
+        }
+
         $this->validate([
             'shelter_id' => ['required', 'exists:shelters,id'],
             'item_id' => ['required', 'exists:items,id'],
             'qty_needed' => ['required', 'integer', 'min:1'],
             'priority' => ['required', 'in:mendesak,tinggi,normal'],
-            'deadline' => ['nullable', 'date'],
+            'deadline' => ['nullable', 'required_if:priority,mendesak', 'date', 'after_or_equal:today'],
         ], [
             'shelter_id.required' => 'Posko wajib dipilih.',
             'item_id.required' => 'Barang bantuan wajib dipilih.',
             'qty_needed.required' => 'Jumlah kebutuhan bantuan wajib diisi.',
             'qty_needed.min' => 'Jumlah kebutuhan minimal 1.',
+            'deadline.required_if' => 'Batas waktu wajib diisi untuk kebutuhan dengan prioritas Mendesak.',
+            'deadline.after_or_equal' => 'Batas waktu tidak boleh lebih awal dari hari ini.',
         ]);
 
         $user = Auth::user();
-        if ($user->isKoordinator()) {
-            $isOwner = Shelter::where('id', $this->shelter_id)
-                ->where('coordinator_id', $user->id)
-                ->exists();
-            if (! $isOwner) {
-                abort(403, 'Anda tidak berwenang mengajukan kebutuhan untuk posko ini.');
-            }
+        if (! $user->canManageShelter((int) $this->shelter_id)) {
+            abort(403, 'Anda tidak berwenang mengajukan kebutuhan untuk posko ini.');
+        }
+
+        $duplicate = AidNeed::query()
+            ->where('shelter_id', (int) $this->shelter_id)
+            ->where('item_id', (int) $this->item_id)
+            ->where('status', 'terbuka')
+            ->exists();
+
+        if ($duplicate) {
+            $this->addError('item_id', 'Barang tersebut masih memiliki kebutuhan terbuka di posko yang dipilih.');
+            return null;
         }
 
         AidNeed::create([

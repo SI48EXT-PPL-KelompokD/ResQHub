@@ -2,10 +2,10 @@
 
 namespace Database\Seeders;
 
+use Carbon\Carbon;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use Carbon\Carbon;
 
 class DisasterReportSeeder extends Seeder
 {
@@ -94,7 +94,7 @@ class DisasterReportSeeder extends Seeder
 
         DB::table('disaster_reports')->upsert($reports, ['id'], [
             'reporter_id', 'disaster_event_id', 'disaster_type', 'title', 'description', 'estimated_affected',
-            'lat', 'lng', 'address', 'occurred_at', 'status', 'reject_reason', 'verified_by', 'verified_at', 'updated_at'
+            'lat', 'lng', 'address', 'occurred_at', 'status', 'reject_reason', 'verified_by', 'verified_at', 'updated_at',
         ]);
 
         $photos = [
@@ -118,16 +118,8 @@ class DisasterReportSeeder extends Seeder
     {
         $disk = Storage::disk('public');
 
-        if (! function_exists('imagecreatetruecolor') || $disk->exists($path)) {
-            return;
+        if ($disk->missing($path)) {
+            $disk->put($path, file_get_contents(__DIR__.'/fixtures/report.jpg'));
         }
-
-        $image = imagecreatetruecolor(800, 600);
-        imagefill($image, 0, 0, imagecolorallocate($image, 71, 85, 105));
-        imagestring($image, 5, 300, 290, 'Foto contoh (data simulasi)', imagecolorallocate($image, 255, 255, 255));
-
-        ob_start();
-        imagejpeg($image, null, 85);
-        $disk->put($path, ob_get_clean());
     }
 }

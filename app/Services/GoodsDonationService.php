@@ -129,7 +129,7 @@ class GoodsDonationService
 
     private function assertWithinRemaining(AidNeed $need, int $quantity, int $ownQuantity = 0): void
     {
-        $remaining = max(0, $need->qty_needed - $need->qty_pledged + $ownQuantity);
+        $remaining = max(0, $need->qty_needed - $need->qty_fulfilled - $need->qty_pledged + $ownQuantity);
 
         if ($quantity < 1 || $quantity > $remaining) {
             throw ValidationException::withMessages([

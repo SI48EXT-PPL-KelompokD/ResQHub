@@ -67,6 +67,36 @@ graph TD
 
 ---
 
+## 🚨 Modul A — Laporan Kejadian & Darurat
+
+Penanggung jawab: **Ivan Tanjaya Sutrisna**. Modul ini menjadi pintu masuk informasi darurat dari warga dan peringatan resmi dari Admin Pusdalops.
+
+| PBI | Fitur | Peran | Halaman |
+| :--- | :--- | :--- | :--- |
+| **PBI-01** | Laporan kejadian bencana: jenis, waktu, titik peta dengan alamat otomatis, maksimal 3 foto, lalu verifikasi Admin (terima ke kejadian yang ada atau kejadian baru, atau tolak dengan alasan) | Warga, Admin | `/admin/laporan`, `/admin/verifikasi-laporan` |
+| **PBI-02** | Peringatan dini: tingkat Waspada/Siaga/Awas, minimal satu kabupaten/kota sasaran dengan radius peta opsional, draf atau terbit, riwayat pembaruan, cabut dengan alasan, kedaluwarsa otomatis | Admin, Warga, Publik | `/admin/peringatan-dini`, `/peringatan` |
+| **PBI-03** | Permintaan bantuan darurat (SOS): form singkat dengan GPS, terhubung otomatis ke kejadian aktif terdekat, antrean koordinator urut urgensi, status Baru → Ditangani → Selesai, batal dengan alasan | Warga, Koordinator, Admin (lihat) | `/admin/sos` |
+
+**Aturan bisnis penting**
+- Laporan hanya dapat diubah atau dihapus selama berstatus *Menunggu Verifikasi*.
+- Notifikasi peringatan dikirim ke warga yang terdaftar di kabupaten/kota sasaran. Kenaikan tingkat dan pencabutan mengirim notifikasi ulang.
+- SOS baru memberi notifikasi ke koordinator posko pada kejadian terkait. Perubahan status memberi notifikasi ke pemohon.
+- Urutan urgensi SOS: status, ada kelompok rentan, jenis bantuan (Medis → Evakuasi → Pangan/Air), jumlah orang, lalu waktu tunggu.
+- Peringatan yang melewati masa berlaku ditandai kedaluwarsa oleh scheduler `warnings:expire` (setiap 5 menit, jalankan `php artisan schedule:work` saat pengembangan).
+
+**Alur demo singkat** (kata sandi akun seeder: `password`)
+1. `warga.nurul@resqhub.id` mengirim SOS dari menu **SOS Saya** dengan tombol *Gunakan lokasi saya*.
+2. `koordinator.budi@resqhub.id` membuka **SOS Masuk**, mengubah status menjadi *Ditangani*, lalu *Buat tugas relawan*.
+3. `warga.nurul@resqhub.id` melihat status dan riwayat penanganan pada detail SOS.
+4. `admin@resqhub.id` memverifikasi laporan kejadian dan menerbitkan peringatan dini.
+
+**Pengujian Modul A**
+```bash
+php artisan test --filter='DisasterReport|EarlyWarning|Sos'
+```
+
+---
+
 ## 💻 Tech Stack & Tools
 
 | Komponen | Teknologi |
@@ -123,6 +153,38 @@ graph TD
    php artisan serve
    ```
    Aplikasi dapat diakses melalui browser di `http://127.0.0.1:8000`.
+
+---
+
+## Deployment ke homelab
+
+Setiap push ke `main` memicu [workflow deploy](.github/workflows/deploy.yml). GitHub membangun image Linux AMD64, mengirimnya ke GHCR, lalu menguji migrasi pada MySQL kosong dan membuka halaman login. Setelah itu runner `vps-ivantans-resqhub` mengaktifkan image dengan digest yang sama di `/home/ivantans/apps/resqhub`. Worker antrean dan scheduler menjalankan versi aplikasi yang sama dengan web.
+
+Cloudflare Tunnel meneruskan hostname publik ke `http://resqhub-web:8080` melalui jaringan Docker `proxy`. Masuk ke server melalui Tailscale dengan `ssh vps-ivantans`. MySQL dan unggahan memakai volume `resqhub_mysql` dan `resqhub_uploads`.
+
+### Penyiapan server pertama
+
+1. Buat direktori `~/apps/resqhub` di VPS. Salin [contoh environment](deploy/env.production.example) ke `.env` di direktori itu dengan izin `600`. Tetapkan `APP_URL`, buat `APP_KEY` dan kedua kata sandi sekali, lalu pertahankan nilainya selama data digunakan. Isi SMTP untuk pengiriman surel pemulihan akun.
+2. Isi `TRUSTED_PROXIES` dengan alamat konektor dari `docker inspect cloudflared --format '{{(index .NetworkSettings.Networks "proxy").IPAddress}}'`. Perbarui nilai dan buat ulang layanan aplikasi bila alamat konektor berubah. Di tunnel yang sama, tambahkan rute aplikasi untuk hostname `APP_URL` dengan service `http://resqhub-web:8080`.
+3. Pasang runner dari checkout yang sudah ditinjau. Kunci runner hanya dapat menjalankan [skrip rilis](deploy/release.sh) dengan commit terbaru dari `main` dan digest image. Skrip menyimpan konfigurasi Docker di direktori sementara selama pull. Salin ulang skrip rilis ke VPS saat implementasinya berubah.
+
+   ```bash
+   scp deploy/{release,install-runner,runner-guard}.sh vps-ivantans:apps/resqhub/
+   gh api --method POST repos/SI48EXT-PPL-KelompokD/ResQHub/actions/runners/registration-token --jq .token |
+     ssh vps-ivantans 'cd ~/apps/resqhub && chmod 700 release.sh install-runner.sh && chmod 755 runner-guard.sh && ./install-runner.sh'
+   ```
+
+### Operasi
+
+Di VPS, jalankan `cd ~/apps/resqhub && docker compose ps` untuk melihat layanan dan `docker compose logs --tail 50 web worker scheduler` untuk melihat log. Deployment menjalankan migrasi. Pada instalasi demonstrasi dengan `APP_ENV=staging`, halaman login menampilkan enam peran demo. Isi data contoh sekali saat menyiapkan staging. Seeder bawaan memakai ID tetap dan ditujukan untuk database kosong.
+
+Setiap rilis menyimpan Compose beserta digest image di `releases/<commit>/<digest>/docker-compose.yml`. Jika pemeriksaan kesehatan gagal, skrip berusaha menjalankan image sebelumnya. Untuk kembali secara manual, pilih rilis yang kompatibel dengan skema database saat ini, lalu jalankan perintah berikut dari `~/apps/resqhub`. Cadangkan database dan unggahan sebelum perubahan skema yang memerlukan pemulihan data.
+
+```bash
+file="releases/<commit>/<digest>/docker-compose.yml"
+docker compose --project-directory "$PWD" --env-file .env -f "$file" up -d --wait &&
+  ln -sfn "$file" docker-compose.yml
+```
 
 ---
 

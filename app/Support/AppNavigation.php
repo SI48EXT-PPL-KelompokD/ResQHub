@@ -2,8 +2,10 @@
 
 namespace App\Support;
 
+use App\Enums\FundDonationStatus;
 use App\Models\DisasterReport;
 use App\Models\EarlyWarning;
+use App\Models\FundDonation;
 use App\Models\User;
 
 /**
@@ -12,6 +14,22 @@ use App\Models\User;
  */
 class AppNavigation
 {
+    /** Menu yang dipakai lebih dari satu peran: [label, route, ikon, pola route aktif]. */
+    private const SHARED_MENU = [
+        'sos' => ['SOS Masuk', 'admin.sos.index', 'alert', ['admin.sos.*']],
+        'shelters' => ['Posko', 'admin.shelters', 'building', ['admin.shelters*']],
+        'refugees' => ['Pengungsi', 'admin.refugees', 'users', ['admin.refugees*']],
+        'health-checks' => ['Pemeriksaan', 'admin.health-checks', 'heart', ['admin.health-checks*']],
+        'medical-referrals' => ['Rujukan Medis', 'admin.medical-referrals', 'cross', ['admin.medical-referrals*']],
+        'tasks' => ['Tugas Relawan', 'admin.tasks', 'clipboard', ['admin.tasks']],
+        'volunteers' => ['Daftar Relawan', 'admin.volunteers', 'users', ['admin.volunteers']],
+        'stocks' => ['Stok Logistik', 'admin.stocks.index', 'chart', ['admin.stocks.*', 'admin.aid-needs.*']],
+        'donation-receipts' => ['Penerimaan Donasi', 'admin.donation-receipts.index', 'inbox', ['admin.donation-receipts.*']],
+        'distributions' => ['Penyaluran', 'admin.distributions.index', 'truck', ['admin.distributions.*']],
+        'public.shelters' => ['Peta Posko', 'public.shelters', 'map', ['public.shelters']],
+        'needs.public' => ['Kebutuhan Bantuan', 'needs.public', 'box', ['needs.public']],
+    ];
+
     /**
      * @return list<array{title: string|null, items: list<array<string, mixed>>}>
      */
@@ -36,25 +54,29 @@ class AppNavigation
         $pendingUsers = User::query()->whereIn('role', ['koordinator', 'nakes'])->where('is_active', false)->count();
         $pendingReports = DisasterReport::query()->pending()->count();
         $activeWarnings = EarlyWarning::query()->where('status', EarlyWarning::STATUS_ACTIVE)->count();
+        $pendingFundDonations = FundDonation::query()->withStatus(FundDonationStatus::MenungguVerifikasi)->count();
 
         return [
             self::section('Tanggap Darurat', [
                 self::link('Verifikasi Laporan', 'admin.reports.verification', 'check', ['admin.reports.verification', 'admin.reports.verify'], $pendingReports),
-                self::soon('SOS Masuk', 'alert'),
+                self::menu('sos'),
                 self::link('Peringatan Dini', 'admin.warnings.index', 'bell', ['admin.warnings.*'], $activeWarnings),
             ]),
             self::section('Posko dan Pengungsi', [
-                self::link('Posko', 'admin.shelters', 'building', ['admin.shelters*']),
-                self::link('Pengungsi', 'admin.refugees', 'users', ['admin.refugees*']),
-                self::link('Pemeriksaan', 'admin.health-checks', 'heart', ['admin.health-checks*']),
-                self::link('Tugas Relawan', 'admin.tasks', 'clipboard', ['admin.tasks']),
-                self::link('Daftar Relawan', 'admin.volunteers', 'users', ['admin.volunteers']),
+                self::menu('shelters'),
+                self::menu('refugees'),
+                self::menu('health-checks'),
+                self::menu('medical-referrals'),
+                self::menu('tasks'),
+                self::menu('volunteers'),
             ]),
             self::section('Logistik dan Donasi', [
                 self::link('Katalog Barang', 'admin.items.index', 'box', ['admin.items.*']),
-                self::link('Stok Logistik', 'admin.stocks.index', 'chart', ['admin.stocks.*', 'admin.aid-needs.*']),
+                self::menu('stocks'),
+                self::menu('donation-receipts'),
+                self::menu('distributions'),
                 self::link('Rekening Donasi', 'admin.donation-accounts', 'card', ['admin.donation-accounts']),
-                self::soon('Donasi Dana', 'wallet'),
+                self::link('Donasi Dana', 'admin.fund-donations.index', 'wallet', ['admin.fund-donations.*'], $pendingFundDonations),
             ]),
             self::section('Sistem', [
                 self::link('Manajemen Pengguna', 'admin.users', 'user-cog', ['admin.users'], $pendingUsers),
@@ -66,23 +88,23 @@ class AppNavigation
     {
         return [
             self::section('Posko', [
-                self::link('Posko Saya', 'admin.shelters', 'building', ['admin.shelters*']),
-                self::soon('Titik Kumpul', 'pin'),
-                self::link('Pengungsi', 'admin.refugees', 'users', ['admin.refugees*']),
-                self::link('Pemeriksaan', 'admin.health-checks', 'heart', ['admin.health-checks*']),
-                self::soon('Rujukan Medis', 'cross'),
+                self::menu('shelters', 'Posko Saya'),
+                self::link('Titik Kumpul', 'admin.assembly-points', 'pin', ['admin.assembly-points*']),
+                self::menu('refugees'),
+                self::menu('health-checks'),
+                self::menu('medical-referrals'),
             ]),
             self::section('Logistik', [
                 self::link('Kebutuhan', 'admin.needs.index', 'box', ['admin.needs.*']),
-                self::link('Stok Logistik', 'admin.stocks.index', 'chart', ['admin.stocks.*', 'admin.aid-needs.*']),
-                self::soon('Paket Bantuan', 'gift'),
-                self::soon('Penerimaan Donasi', 'inbox'),
-                self::soon('Penyaluran', 'truck'),
+                self::menu('stocks'),
+                self::link('Paket Bantuan', 'admin.packages.index', 'gift', ['admin.packages.*']),
+                self::menu('donation-receipts'),
+                self::menu('distributions'),
             ]),
             self::section('Tanggap Darurat', [
-                self::soon('SOS Masuk', 'alert'),
-                self::link('Tugas Relawan', 'admin.tasks', 'clipboard', ['admin.tasks']),
-                self::link('Daftar Relawan', 'admin.volunteers', 'users', ['admin.volunteers']),
+                self::menu('sos'),
+                self::menu('tasks'),
+                self::menu('volunteers'),
             ]),
         ];
     }
@@ -91,12 +113,12 @@ class AppNavigation
     {
         return [
             self::section('Layanan Kesehatan', [
-                self::link('Pengungsi', 'admin.refugees', 'users', ['admin.refugees*']),
-                self::link('Pemeriksaan', 'admin.health-checks', 'heart', ['admin.health-checks*']),
-                self::soon('Rujukan Medis', 'cross'),
+                self::menu('refugees'),
+                self::menu('health-checks'),
+                self::menu('medical-referrals'),
             ]),
             self::section('Penugasan', [
-                self::link('Tugas Saya', 'admin.tasks', 'clipboard', ['admin.tasks']),
+                self::menu('tasks', 'Tugas Saya'),
                 self::soon('Laporan Tugas', 'document'),
             ]),
         ];
@@ -106,11 +128,11 @@ class AppNavigation
     {
         return [
             self::section('Penugasan', [
-                self::link('Tugas Saya', 'admin.tasks', 'clipboard', ['admin.tasks']),
+                self::menu('tasks', 'Tugas Saya'),
                 self::soon('Laporan Tugas', 'document'),
             ]),
             self::section('Informasi', [
-                self::link('Peta Posko', 'public.shelters', 'map', ['public.shelters']),
+                self::menu('public.shelters'),
             ]),
         ];
     }
@@ -120,12 +142,12 @@ class AppNavigation
         return [
             self::section('Darurat', [
                 self::link('Laporan Saya', 'admin.reports.index', 'document', ['admin.reports.*']),
-                self::soon('Kirim SOS', 'alert'),
+                self::menu('sos', 'SOS Saya'),
                 self::link('Peringatan Dini', 'warnings.public', 'bell', ['warnings.public', 'warnings.public.*']),
             ]),
             self::section('Informasi', [
-                self::link('Peta Posko', 'public.shelters', 'map', ['public.shelters']),
-                self::link('Kebutuhan Bantuan', 'needs.public', 'box', ['needs.public']),
+                self::menu('public.shelters'),
+                self::menu('needs.public'),
             ]),
         ];
     }
@@ -135,11 +157,12 @@ class AppNavigation
         return [
             self::section('Donasi', [
                 self::link('Donasi Barang Saya', 'donor.goods-donations.index', 'gift', ['donor.goods-donations.*']),
-                self::soon('Donasi Dana', 'wallet'),
+                self::link('Rekening Donasi', 'donor.donation-accounts.index', 'card', ['donor.donation-accounts.*']),
+                self::link('Donasi Dana', 'donor.fund-donations.index', 'wallet', ['donor.fund-donations.*']),
             ]),
             self::section('Informasi', [
-                self::link('Kebutuhan Bantuan', 'needs.public', 'box', ['needs.public']),
-                self::link('Peta Posko', 'public.shelters', 'map', ['public.shelters']),
+                self::menu('needs.public'),
+                self::menu('public.shelters'),
             ]),
         ];
     }
@@ -152,6 +175,13 @@ class AppNavigation
     private static function link(string $label, string $route, string $icon, array $active, int $badge = 0): array
     {
         return compact('label', 'route', 'icon', 'active', 'badge') + ['soon' => false];
+    }
+
+    private static function menu(string $key, ?string $label = null): array
+    {
+        [$defaultLabel, $route, $icon, $active] = self::SHARED_MENU[$key];
+
+        return self::link($label ?? $defaultLabel, $route, $icon, $active);
     }
 
     private static function soon(string $label, string $icon): array

@@ -3,15 +3,20 @@
 namespace Tests\Feature;
 
 use App\Livewire\Volunteer\TaskManager;
+use App\Models\DisasterEvent;
+use App\Models\Shelter;
+use App\Models\SosRequest;
 use App\Models\TaskAssignment;
 use App\Models\TaskReport;
 use App\Models\User;
 use App\Models\VolunteerProfile;
 use App\Models\VolunteerTask;
+use App\Notifications\SosStatusUpdatedNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -154,6 +159,53 @@ class VolunteerTaskTest extends TestCase
         ]);
 
         $this->assertDatabaseHas('sos_requests', ['id' => 1, 'status' => 'ditangani']);
+    }
+
+    public function test_sos_warga_sampai_tugas_selesai_pada_kejadian_yang_sama(): void
+    {
+        Notification::fake();
+        $warga = User::factory()->create(['role' => 'warga']);
+        $coordinator = $this->koordinator();
+        $event = DisasterEvent::factory()->create(['lat' => -7.55, 'lng' => 107.21]);
+        Shelter::factory()->create(['coordinator_id' => $coordinator->id, 'disaster_event_id' => $event->id]);
+        $this->actingAs($warga)->post(route('admin.sos.store'), [
+            'help_type' => 'evakuasi', 'people_count' => 2, 'has_vulnerable' => true,
+            'lat' => -7.55, 'lng' => 107.21, 'phone_number' => '081234567890', 'note' => 'Titik kumpul di balai desa.',
+        ])->assertSessionHasNoErrors();
+        $sos = SosRequest::query()->ownedBy($warga->id)->sole();
+        $this->actingAs($coordinator)->get(route('admin.dashboard'))->assertOk()->assertSee(route('admin.sos.show', $sos));
+        $operator = Livewire::withQueryParams(['sos' => $sos->id])->test(TaskManager::class)
+            ->assertSet('description', $sos->note)->call('sendOffers')->assertHasNoErrors();
+        $task = $sos->volunteerTasks()->sole();
+        $this->assertSame($event->id, $task->disaster_event_id);
+        $this->assertSame(SosRequest::STATUS_HANDLED, $sos->fresh()->status);
+        $task->assignments()->create(['volunteer_profile_id' => $this->relawan()->volunteerProfile->id, 'status' => 'diterima']);
+        $operator->call('completeTask', $task->id)->assertHasNoErrors();
+
+        $this->assertSame(SosRequest::STATUS_COMPLETED, $sos->fresh()->status);
+        Notification::assertSentToTimes($warga, SosStatusUpdatedNotification::class, 2);
+        $this->actingAs($warga)->get(route('admin.sos.show', $sos))->assertOk()
+            ->assertSeeTextInOrder(['Status menjadi Ditangani', 'Status menjadi Selesai']);
+    }
+
+    public function test_antrean_dan_form_tugas_mengikuti_wilayah_dan_status_sos_terkini(): void
+    {
+        $coordinator = $this->koordinator();
+        $otherCoordinator = User::factory()->create(['role' => 'koordinator']);
+        $otherShelter = Shelter::factory()->create(['coordinator_id' => $otherCoordinator->id]);
+        $other = SosRequest::factory()->create(['disaster_event_id' => $otherShelter->disaster_event_id]);
+        $open = SosRequest::factory()->vulnerable()->create();
+        $this->actingAs($coordinator)->get(route('admin.dashboard'))->assertOk()
+            ->assertSee(route('admin.sos.show', $open))->assertDontSee(route('admin.sos.show', $other));
+        $operator = Livewire::test(TaskManager::class)->assertDontSee($other->requester->name)
+            ->set('sosRequestId', $open->id)->assertSet('description', $open->note);
+        $this->actingAs($open->requester)->delete(route('admin.sos.destroy', $open), ['cancel_reason' => 'Sudah dijemput keluarga.'])
+            ->assertSessionHasNoErrors();
+        $this->actingAs($coordinator);
+        $operator->call('sendOffers')->assertHasErrors('sosRequestId');
+
+        $this->assertSame(SosRequest::STATUS_CANCELLED, $open->fresh()->status);
+        $this->assertDatabaseMissing('volunteer_tasks', ['sos_request_id' => $open->id]);
     }
 
     public function test_rekomendasi_hanya_menampilkan_relawan_siap_dengan_keahlian_sesuai(): void

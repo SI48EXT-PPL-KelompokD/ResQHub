@@ -9,7 +9,7 @@
             ->join('shelters', 'shelters.id', '=', 'aid_needs.shelter_id')
             ->whereNull('aid_needs.deleted_at')
             ->where('aid_needs.status', 'terbuka')
-            ->select('aid_needs.id', 'items.name as item_name', 'shelters.name as shelter_name', 'aid_needs.qty_needed', 'aid_needs.qty_pledged', 'items.unit')
+            ->select('aid_needs.id', 'items.name as item_name', 'shelters.name as shelter_name', 'aid_needs.qty_needed', 'aid_needs.qty_fulfilled', 'aid_needs.qty_pledged', 'items.unit')
             ->get();
     @endphp
 
@@ -36,7 +36,7 @@
                         class="w-full py-2 px-3 text-sm bg-white text-slate-800 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-600 transition">
                     @foreach ($openNeeds as $opt)
                         <option value="{{ $opt->id }}" @selected($opt->id === $need->id)>
-                            {{ $opt->item_name }} · {{ $opt->shelter_name }} (sisa {{ max(0, $opt->qty_needed - $opt->qty_pledged) }} {{ $opt->unit }})
+                            {{ $opt->item_name }} · {{ $opt->shelter_name }} (sisa {{ max(0, $opt->qty_needed - $opt->qty_fulfilled - $opt->qty_pledged) }} {{ $opt->unit }})
                         </option>
                     @endforeach
                 </select>

@@ -6,7 +6,9 @@
         selectedId: @entangle('selectedShelterId')
     })"
     data-markers="{{ $mapMarkers->toJson() }}"
+    data-assembly="{{ $assemblyMarkers->toJson() }}"
     x-init="initMap()"
+    @assembly-markers-updated.window="onAssemblyUpdated($event.detail.markers)"
     @user-location-updated.window="onUserLocationUpdated($event.detail)"
     @focus-shelter-marker.window="focusMarker($event.detail)"
     @shelter-markers-updated.window="onMarkersUpdated($event.detail.markers)"
@@ -285,6 +287,14 @@
                                     <span class="w-2.5 h-2.5 rounded-full bg-blue-600 inline-block"></span>
                                     <span class="text-slate-700 font-medium">Posisi Anda</span>
                                 </div>
+                                <div class="flex items-center space-x-1">
+                                    <span class="w-2.5 h-2.5 bg-violet-600 inline-block"></span>
+                                    <span class="text-slate-700 font-medium">Titik Kumpul</span>
+                                </div>
+                                <div class="flex items-center space-x-1">
+                                    <span class="w-2.5 h-2.5 bg-red-600 inline-block"></span>
+                                    <span class="text-slate-700 font-medium">Tidak Aman</span>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -456,6 +466,37 @@
                     </div>
                 @endforelse
 
+                <!-- Titik Kumpul Evakuasi Terdekat (PBI-06) -->
+                @if ($assemblyPoints->isNotEmpty())
+                    <div class="pt-2 space-y-3">
+                        <h2 class="text-lg font-bold text-slate-900">Titik Kumpul Terdekat</h2>
+                        @foreach ($assemblyPoints as $point)
+                            <div wire:key="assembly-card-{{ $point->id }}" class="rounded-2xl border bg-white p-4 shadow-sm {{ $point->status === 'aktif' ? 'border-slate-200' : 'border-red-300' }}">
+                                <div class="flex flex-wrap items-start justify-between gap-2">
+                                    <div>
+                                        <h3 class="text-sm font-bold text-slate-900">{{ $point->name }}</h3>
+                                        <p class="mt-0.5 text-xs text-slate-500">{{ $point->place_type_label }} · {{ number_format($point->capacity, 0, ',', '.') }} jiwa · {{ $point->disasterEvent->name }}</p>
+                                    </div>
+                                    <div class="flex items-center gap-1.5">
+                                        <span class="rounded-xl border border-blue-200 bg-blue-50 px-3 py-1 text-xs font-bold text-blue-700">📍 {{ number_format($point->distance, 1, ',', '.') }} km</span>
+                                        <span class="rounded-lg px-2.5 py-1 text-xs font-semibold {{ $point->status === 'aktif' ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800' }}">{{ $point->status_label }}</span>
+                                    </div>
+                                </div>
+                                <p class="mt-2 text-xs text-slate-600">Posko tujuan: <strong>{{ $point->shelter?->name ?? 'Belum ditentukan' }}</strong></p>
+                                @if ($point->access_note)
+                                    <p class="mt-1 text-xs text-slate-500">Akses: {{ $point->access_note }}</p>
+                                @endif
+                                @if ($point->status !== 'aktif')
+                                    <p class="mt-2 text-xs font-semibold text-red-700">
+                                        Jangan berkumpul di sini.
+                                        {{ $point->alternative ? 'Gunakan titik aman terdekat: '.$point->alternative->name.'.' : 'Belum ada titik aman lain pada kejadian ini.' }}
+                                    </p>
+                                @endif
+                            </div>
+                        @endforeach
+                    </div>
+                @endif
+
             </div>
 
         </div>
@@ -470,6 +511,8 @@
                 userLng: config.userLng,
                 userLocationName: config.userLocationName,
                 markersData: [],
+                assemblyData: [],
+                assemblyLayers: [],
                 selectedId: config.selectedId,
                 map: null,
                 leafletMarkers: {},
@@ -485,6 +528,7 @@
 
                 initMap() {
                     this.markersData = JSON.parse(this.$root.dataset.markers || '[]');
+                    this.assemblyData = JSON.parse(this.$root.dataset.assembly || '[]');
 
                     this.$nextTick(() => {
                         if (!this.$refs.leafletContainer || typeof L === 'undefined') return;
@@ -583,6 +627,41 @@
 
                         this.leafletMarkers[s.id] = marker;
                     });
+
+                    this.renderAssemblyMarkers();
+                },
+
+                renderAssemblyMarkers() {
+                    if (!this.map) return;
+
+                    this.assemblyLayers.forEach(m => this.map.removeLayer(m));
+                    this.assemblyLayers = this.assemblyData.map(p => {
+                        const icon = L.divIcon({
+                            className: 'assembly-marker-icon',
+                            html: `<div style="width:18px;height:18px;border-radius:4px;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4);background:${p.safe ? '#7c3aed' : '#dc2626'}"></div>`,
+                            iconSize: [18, 18],
+                            iconAnchor: [9, 9]
+                        });
+
+                        return L.marker([p.lat, p.lng], { icon })
+                            .addTo(this.map)
+                            .bindPopup(`
+                                <div class="p-2 text-xs space-y-1">
+                                    <strong class="block text-sm text-slate-900">${this.escapeHtml(p.name)}</strong>
+                                    <span class="${p.safe ? 'text-emerald-700' : 'text-red-700'} font-semibold">Titik Kumpul · ${this.escapeHtml(p.status_label)}</span>
+                                    <p>${this.escapeHtml(p.place_type)} · ${p.capacity} jiwa · ${this.escapeHtml(p.distance)}</p>
+                                    <p>Posko tujuan: ${this.escapeHtml(p.shelter_name ?? 'Belum ditentukan')}</p>
+                                </div>
+                            `);
+                    });
+                },
+
+                onAssemblyUpdated(markers) {
+                    const next = markers || [];
+                    if (JSON.stringify(next) === JSON.stringify(this.assemblyData)) return;
+
+                    this.assemblyData = next;
+                    this.renderAssemblyMarkers();
                 },
 
                 detectGPS() {
@@ -658,7 +737,8 @@
                     if (!this.map) return;
                     const group = L.featureGroup([
                         this.userMarker,
-                        ...Object.values(this.leafletMarkers)
+                        ...Object.values(this.leafletMarkers),
+                        ...this.assemblyLayers
                     ].filter(Boolean));
                     this.map.fitBounds(group.getBounds().pad(0.15));
                 }

@@ -3,6 +3,7 @@
 namespace App\Livewire\Volunteer;
 
 use App\Models\Skill;
+use App\Models\SosRequest;
 use App\Models\TaskAssignment;
 use App\Models\TaskReport;
 use App\Models\User;
@@ -10,6 +11,7 @@ use App\Models\VolunteerTask;
 use App\Notifications\TaskOfferReceived;
 use App\Notifications\TaskUpdated;
 use App\Services\TaskCancellationService;
+use App\Services\TaskCompletionService;
 use App\Services\TaskOfferService;
 use App\Services\TaskReportService;
 use App\Services\VolunteerRecommendationService;
@@ -274,21 +276,13 @@ class TaskManager extends Component
             return;
         }
 
-        $sos = DB::table('sos_requests')
-            ->join('users', 'sos_requests.requester_id', '=', 'users.id')
-            ->where('sos_requests.id', $this->sosRequestId)
-            ->select('sos_requests.*', 'users.name as requester_name')
-            ->first();
+        $sos = SosRequest::query()->open()->forCoordinator($this->currentUser())
+            ->with('requester:id,name')->find($this->sosRequestId);
 
         if (! $sos) {
             $this->sosRequestId = null;
 
-            return;
-        }
-
-        if (! in_array($sos->status, ['baru', 'ditangani'], true)) {
-            $this->sosRequestId = null;
-            $this->notify('SOS ini sudah selesai dan tidak dapat dibuatkan tugas baru.', 'error');
+            $this->notify('SOS ini tidak tersedia untuk penugasan.', 'error');
 
             return;
         }
@@ -304,7 +298,7 @@ class TaskManager extends Component
             ? Skill::where('name', 'like', '%'.$skillName.'%')->value('id')
             : $this->skillId;
 
-        $this->title = ucfirst($sos->help_type).' '.$sos->requester_name.' ('.$sos->people_count.' orang)';
+        $this->title = ucfirst($sos->help_type).' '.$sos->requester->name.' ('.$sos->people_count.' orang)';
         $this->description = (string) $sos->note;
         $this->quota = max(1, (int) ceil($sos->people_count / 2));
         $this->lat = (string) $sos->lat;
@@ -395,31 +389,17 @@ class TaskManager extends Component
 
         $validated = $this->validateTaskForm(withSos: true);
 
-        if ($validated['sosRequestId'] && ! DB::table('sos_requests')
-            ->where('id', $validated['sosRequestId'])
-            ->whereIn('status', ['baru', 'ditangani'])
-            ->exists()) {
-            $this->addError('sosRequestId', 'SOS ini sudah selesai dan tidak dapat dibuatkan tugas baru.');
+        $task = app(TaskOfferService::class)->createWithOffers(
+            $validated,
+            $this->currentUser(),
+            $this->selectedProfiles,
+        );
 
-            return;
-        }
-
-        $coordinator = $this->currentUser();
-        $eventId = DB::table('disaster_events')->where('status', 'aktif')->value('id')
-            ?? DB::table('disaster_events')->value('id');
-
-        if (! $eventId) {
+        if (! $task) {
             $this->notify('Belum ada kejadian bencana aktif. Tugas tidak dapat dibuat.', 'error');
 
             return;
         }
-
-        $task = app(TaskOfferService::class)->createWithOffers(
-            $validated,
-            $coordinator,
-            (int) $eventId,
-            $this->selectedProfiles,
-        );
 
         $offered = min(count($this->selectedProfiles), $validated['quota']);
 
@@ -545,42 +525,11 @@ class TaskManager extends Component
             return;
         }
 
-        DB::transaction(function () use ($task) {
-            $task->assignments()
-                ->where('status', 'diterima')
-                ->update(['status' => 'selesai', 'updated_at' => now()]);
+        if (! app(TaskCompletionService::class)->finish($task, null, $this->currentUser())) {
+            $this->notify('Status tugas sudah berubah. Muat ulang daftar tugas.', 'error');
 
-            $task->assignments()
-                ->where('status', 'ditawarkan')
-                ->update([
-                    'status' => 'ditolak',
-                    'reject_reason' => 'Tugas sudah diselesaikan.',
-                    'updated_at' => now(),
-                ]);
-
-            $task->update(['status' => 'selesai']);
-
-            // Tutup SOS terkait bila tidak ada tugas lain yang masih aktif,
-            // agar SOS selesai tidak muncul lagi di pilihan buat tugas.
-            if ($task->sos_request_id) {
-                $otherOpenTask = VolunteerTask::query()
-                    ->where('sos_request_id', $task->sos_request_id)
-                    ->whereIn('status', ['terbuka', 'berjalan'])
-                    ->exists();
-
-                if (! $otherOpenTask) {
-                    DB::table('sos_requests')
-                        ->where('id', $task->sos_request_id)
-                        ->update(['status' => 'selesai', 'updated_at' => now()]);
-                }
-            }
-
-            $task->assignments()
-                ->where('status', 'selesai')
-                ->with('volunteerProfile.user')
-                ->get()
-                ->each(fn (TaskAssignment $assignment) => $assignment->volunteerProfile?->user?->notify(new TaskUpdated($task)));
-        });
+            return;
+        }
 
         $this->notify("Tugas \"{$task->title}\" ditandai selesai dan {$accepted} relawan menerima notifikasi.");
         $this->detailId = $task->id;
@@ -965,7 +914,7 @@ class TaskManager extends Component
             return;
         }
 
-        $task = app(TaskReportService::class)->confirm($report);
+        $task = app(TaskReportService::class)->confirm($report, $this->currentUser());
 
         if ($task) {
             $this->detailId = $task->id;
@@ -995,7 +944,7 @@ class TaskManager extends Component
         ];
 
         if ($withSos) {
-            $rules['sosRequestId'] = ['nullable', 'integer', 'exists:sos_requests,id'];
+            $rules['sosRequestId'] = ['nullable', 'integer'];
         }
 
         return $this->validate($rules, [
@@ -1278,12 +1227,10 @@ class TaskManager extends Component
             'reportDistance' => $this->showReportModal ? $this->reportDistanceMeters() : null,
             'skills' => Skill::orderBy('id')->get(),
             'shelters' => DB::table('shelters')->orderBy('name')->get(['id', 'name']),
-            'sosOptions' => DB::table('sos_requests')
-                ->join('users', 'sos_requests.requester_id', '=', 'users.id')
-                ->whereIn('sos_requests.status', ['baru', 'ditangani'])
-                ->select('sos_requests.id', 'sos_requests.help_type', 'sos_requests.people_count', 'users.name as requester_name')
-                ->orderByDesc('sos_requests.created_at')
-                ->get(),
+            'sosOptions' => $this->isCoordinator()
+                ? SosRequest::query()->open()->forCoordinator($this->currentUser())->with('requester:id,name')
+                    ->orderByUrgency()->get(['id', 'requester_id', 'people_count'])
+                : collect(),
             'recommendations' => $this->recommendations(),
             'detailTask' => $detailTask,
             'offers' => $this->offersForDetail(),

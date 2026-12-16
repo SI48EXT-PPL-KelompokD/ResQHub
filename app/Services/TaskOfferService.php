@@ -2,24 +2,49 @@
 
 namespace App\Services;
 
+use App\Models\SosRequest;
 use App\Models\TaskAssignment;
 use App\Models\User;
 use App\Models\VolunteerProfile;
 use App\Models\VolunteerTask;
 use App\Notifications\TaskOfferReceived;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class TaskOfferService
 {
     /**
      * Buat tugas baru sekaligus kirim penawaran ke relawan terpilih.
+     * Mengembalikan null bila belum ada kejadian bencana aktif.
      *
      * @param  array<string, mixed>  $data
      * @param  list<int|string>  $profileIds
      */
-    public function createWithOffers(array $data, User $coordinator, int $eventId, array $profileIds): VolunteerTask
+    public function createWithOffers(array $data, User $coordinator, array $profileIds): ?VolunteerTask
     {
-        return DB::transaction(function () use ($data, $coordinator, $eventId, $profileIds) {
+        return DB::transaction(function () use ($data, $coordinator, $profileIds) {
+            $sos = null;
+
+            if ($data['sosRequestId'] !== null) {
+                $sos = SosRequest::query()
+                    ->open()
+                    ->forCoordinator($coordinator)
+                    ->lockForUpdate()
+                    ->find($data['sosRequestId']);
+
+                if (! $sos) {
+                    throw ValidationException::withMessages(['sosRequestId' => 'SOS ini tidak tersedia untuk penugasan.']);
+                }
+            }
+
+            $eventId = $sos?->disaster_event_id
+                ?? DB::table('disaster_events')->where('status', 'aktif')->value('id')
+                ?? DB::table('disaster_events')->value('id');
+
+            if (! $eventId) {
+                return null;
+            }
+
             $task = VolunteerTask::create([
                 'disaster_event_id' => $eventId,
                 'shelter_id' => $data['shelterId'] ?? null,
@@ -38,10 +63,8 @@ class TaskOfferService
 
             $this->createOffers($task, $profileIds, (int) $data['skillId']);
 
-            if (! empty($data['sosRequestId'])) {
-                DB::table('sos_requests')
-                    ->where('id', $data['sosRequestId'])
-                    ->update(['status' => 'ditangani', 'updated_at' => now()]);
+            if ($sos?->isNew()) {
+                $sos->transitionTo(SosRequest::STATUS_HANDLED, $coordinator);
             }
 
             return $task;

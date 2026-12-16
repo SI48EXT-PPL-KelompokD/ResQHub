@@ -23,7 +23,7 @@
 
         <div class="flex flex-wrap gap-2">
             @if ($user->isWarga())
-                <span aria-disabled="true" title="Fitur ini sedang disiapkan" class="inline-flex h-11 cursor-not-allowed items-center rounded-md border border-slate-200 bg-slate-100 px-5 text-[15px] font-semibold text-slate-400">Kirim SOS (segera)</span>
+                <a href="{{ route('admin.sos.create') }}" class="rq-btn-outline">Kirim SOS</a>
                 <a href="{{ route('admin.reports.create') }}" wire:navigate class="rq-btn">Buat Laporan</a>
             @elseif ($user->isDonatur())
                 <a href="{{ route('donor.goods-donations.create') }}" class="rq-btn">Janjikan Donasi</a>
@@ -56,17 +56,28 @@
     </dl>
 
     @if (! empty($triageSummary) && ($user->isAdmin() || $user->isKoordinator() || $user->isNakes()))
-        <section class="{{ $panel }} flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-                <h2 class="{{ $panelTitle }}">Triase hari ini</h2>
-                <p class="mt-0.5 text-sm text-slate-700">{{ $triageSummary['totals']['total'] }} pemeriksaan, {{ $triageSummary['unreferred_merah'] ?? 0 }} triase merah belum dirujuk.</p>
+        <section class="{{ $panel }} divide-y divide-slate-200">
+            <div class="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                    <h2 class="{{ $panelTitle }}">Triase hari ini</h2>
+                    <p class="mt-0.5 text-sm text-slate-700">{{ $triageSummary['totals']['total'] }} pemeriksaan, {{ $triageSummary['unreferred_merah'] ?? 0 }} triase merah belum dirujuk.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm font-semibold">
+                    <span class="text-green-800">Hijau {{ $triageSummary['totals']['hijau'] }}</span>
+                    <span class="text-amber-800">Kuning {{ $triageSummary['totals']['kuning'] }}</span>
+                    <span class="text-red-800">Merah {{ $triageSummary['totals']['merah'] }}</span>
+                    <a href="{{ route('admin.health-checks') }}" wire:navigate class="rq-link">Kelola pemeriksaan</a>
+                </div>
             </div>
-            <div class="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm font-semibold">
-                <span class="text-green-800">Hijau {{ $triageSummary['totals']['hijau'] }}</span>
-                <span class="text-amber-800">Kuning {{ $triageSummary['totals']['kuning'] }}</span>
-                <span class="text-red-800">Merah {{ $triageSummary['totals']['merah'] }}</span>
-                <a href="{{ route('admin.health-checks') }}" wire:navigate class="rq-link">Kelola pemeriksaan</a>
-            </div>
+            @if (! empty($referralSummary))
+                <div class="flex flex-col gap-2 bg-slate-50/60 px-5 py-3 sm:flex-row sm:items-center sm:justify-between text-sm">
+                    <p class="text-slate-700">
+                        <span class="font-semibold text-ink">Rujukan medis:</span>
+                        {{ $referralSummary['diajukan'] }} diajukan · {{ $referralSummary['dalam_perjalanan'] }} dalam perjalanan · {{ $referralSummary['diterima_faskes'] }} diterima faskes · {{ $referralSummary['selesai'] }} selesai
+                    </p>
+                    <a href="{{ route('admin.medical-referrals') }}" wire:navigate class="rq-link font-semibold shrink-0">Kelola rujukan</a>
+                </div>
+            @endif
         </section>
     @endif
 
@@ -81,7 +92,7 @@
                     <ul class="divide-y divide-slate-200">
                         @forelse ($pendingReports as $report)
                             <li wire:key="pending-{{ $report->id }}" class="px-5 py-3">
-                                <p class="font-semibold text-ink">{{ $report->title }}</p>
+                                <a class="rq-link font-semibold" href="{{ route('admin.reports.verify', $report) }}">{{ $report->title }}</a>
                                 <p class="mt-0.5 truncate text-[13px] text-slate-600">{{ $report->disaster_type_label }} · {{ $report->address }} · {{ $report->created_at?->locale('id')->diffForHumans() }}</p>
                             </li>
                         @empty
@@ -95,7 +106,8 @@
             @isset($recentSos)
                 <section class="{{ $panel }}">
                     <div class="{{ $panelHead }}">
-                        <h2 class="{{ $panelTitle }}">Permintaan SOS terbaru</h2>
+                        <h2 class="{{ $panelTitle }}">Permintaan SOS prioritas</h2>
+                        <a href="{{ route('admin.sos.index') }}" class="rq-link text-sm">Semua SOS</a>
                     </div>
                     <div class="relative overflow-x-auto">
                         <table class="w-full min-w-[520px] text-left text-sm">
@@ -112,12 +124,12 @@
                                 @forelse ($recentSos as $sos)
                                     <tr wire:key="sos-{{ $sos->id }}">
                                         <td class="px-5 py-3">
-                                            <span class="block font-semibold text-ink">{{ $sos->requester_name }}</span>
+                                            <a href="{{ route('admin.sos.show', $sos) }}" class="rq-link font-semibold">{{ $sos->requester->name }}</a>
                                             <span class="block max-w-[220px] truncate text-[13px] text-slate-600">{{ $sos->note }}</span>
                                         </td>
                                         <td class="px-3 py-3 capitalize">{{ $sos->help_type }}</td>
                                         <td class="px-3 py-3 text-right tabular-nums">{{ $sos->people_count }}</td>
-                                        <td class="px-3 py-3 font-semibold capitalize {{ $sos->status === 'baru' ? 'text-red-800' : ($sos->status === 'ditangani' ? 'text-brand-700' : 'text-green-800') }}">{{ $sos->status }}</td>
+                                        <td class="px-3 py-3"><x-sos-status :sos="$sos" /></td>
                                         <td class="px-5 py-3 text-right">
                                             @if ($sos->status === 'baru')
                                                 <a href="{{ route('admin.tasks', ['sos' => $sos->id]) }}" wire:navigate class="rq-link text-[13px] whitespace-nowrap">Buat tugas</a>
@@ -203,6 +215,52 @@
                             </li>
                         @empty
                             <li class="px-5 py-8 text-center text-sm text-slate-600">Anda belum memiliki janji donasi.</li>
+                        @endforelse
+                    </ul>
+                </section>
+            @endisset
+
+            {{-- Peringatan fasilitas tidak berfungsi: koordinator (PBI-05) --}}
+            @isset($brokenFacilities)
+                @if ($brokenFacilities->isNotEmpty())
+                    <section class="{{ $panel }} border-red-300" role="alert">
+                        <div class="{{ $panelHead }}">
+                            <h2 class="{{ $panelTitle }}">Peringatan fasilitas posko</h2>
+                            <a href="{{ route('admin.shelters') }}" wire:navigate class="rq-link text-sm">Kelola fasilitas</a>
+                        </div>
+                        <ul class="divide-y divide-slate-200">
+                            @foreach ($brokenFacilities as $facility)
+                                <li wire:key="broken-facility-{{ $facility->id }}" class="flex items-center justify-between gap-4 px-5 py-3">
+                                    <div class="min-w-0">
+                                        <p class="font-semibold text-ink">{{ $facility->type_label }}</p>
+                                        <p class="mt-0.5 truncate text-[13px] text-slate-600">{{ $facility->shelter->name }}{{ $facility->note ? ' · '.$facility->note : '' }}</p>
+                                    </div>
+                                    <span class="shrink-0 rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-[12px] font-semibold text-red-700">Tidak berfungsi</span>
+                                </li>
+                            @endforeach
+                        </ul>
+                    </section>
+                @endif
+            @endisset
+
+            {{-- Titik kumpul evakuasi: koordinator (PBI-06) --}}
+            @isset($assemblyPoints)
+                <section class="{{ $panel }}">
+                    <div class="{{ $panelHead }}">
+                        <h2 class="{{ $panelTitle }}">Titik kumpul evakuasi</h2>
+                        <a href="{{ route('admin.assembly-points') }}" wire:navigate class="rq-link text-sm">Kelola titik kumpul</a>
+                    </div>
+                    <ul class="divide-y divide-slate-200">
+                        @forelse ($assemblyPoints as $point)
+                            <li wire:key="assembly-point-{{ $point->id }}" class="flex items-center justify-between gap-4 px-5 py-3">
+                                <div class="min-w-0">
+                                    <p class="font-semibold text-ink">{{ $point->name }}</p>
+                                    <p class="mt-0.5 truncate text-[13px] text-slate-600">Kapasitas {{ number_format($point->capacity, 0, ',', '.') }} jiwa{{ $point->shelter ? ' · menuju '.$point->shelter->name : '' }}</p>
+                                </div>
+                                <span class="shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold {{ $point->status === 'aktif' ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800' }}">{{ $point->status_label }}</span>
+                            </li>
+                        @empty
+                            <li class="px-5 py-8 text-center text-sm text-slate-600">Belum ada titik kumpul pada kejadian aktif.</li>
                         @endforelse
                     </ul>
                 </section>

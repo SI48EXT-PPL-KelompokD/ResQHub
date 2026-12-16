@@ -34,6 +34,9 @@ class WarningForm extends Component
     /** @var list<string> */
     public array $target_regencies = [];
 
+    /** Nama kabupaten/kota sasaran lain yang belum ada di daftar. */
+    public string $newRegency = '';
+
     /** Wilayah sasaran tambahan berupa radius dari titik di peta. */
     public bool $useRadius = false;
 
@@ -116,6 +119,32 @@ class WarningForm extends Component
         session()->flash('status', 'Perubahan peringatan disimpan dan tercatat di riwayat pembaruan.');
 
         $this->redirectRoute('admin.warnings.show', ['warning' => $warning->id], navigate: true);
+    }
+
+    /**
+     * Tambahkan kabupaten/kota sasaran lain ke daftar pilihan dan langsung centang.
+     */
+    public function addRegency(): void
+    {
+        $this->newRegency = (string) preg_replace('/\s+/', ' ', trim($this->newRegency));
+
+        $this->validate([
+            'newRegency' => ['required', 'string', 'min:3', 'max:100'],
+        ], [
+            'newRegency.required' => 'Tulis nama kabupaten/kota terlebih dahulu.',
+            'newRegency.min' => 'Nama kabupaten/kota minimal 3 karakter.',
+            'newRegency.max' => 'Nama kabupaten/kota maksimal 100 karakter.',
+        ]);
+
+        $existing = collect([...Register::REGENCIES, ...$this->target_regencies])
+            ->first(fn (string $regency): bool => mb_strtolower($regency) === mb_strtolower($this->newRegency));
+        $regency = $existing ?? $this->newRegency;
+
+        if (! in_array($regency, $this->target_regencies, true)) {
+            $this->target_regencies[] = $regency;
+        }
+
+        $this->reset('newRegency');
     }
 
     public function render()

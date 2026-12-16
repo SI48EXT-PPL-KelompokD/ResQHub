@@ -61,9 +61,9 @@ class ItemController extends Controller
     {
         Gate::authorize('delete', $item);
 
-        if ($item->aidNeeds()->exists() || $item->aidPackageItems()->exists()) {
+        if ($item->isInUse()) {
             $item->update(['is_active' => false]);
-            $message = 'Barang sudah pernah dipakai, sehingga dinonaktifkan dan tetap disimpan dalam riwayat.';
+            $message = 'Barang sudah pernah dipakai atau masih tercatat di stok, sehingga dinonaktifkan dan tetap disimpan dalam riwayat.';
         } else {
             $item->delete();
             $message = 'Barang berhasil dihapus dari katalog.';

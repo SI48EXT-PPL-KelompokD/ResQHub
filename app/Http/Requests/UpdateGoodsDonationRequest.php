@@ -32,7 +32,7 @@ class UpdateGoodsDonationRequest extends FormRequest
 
             $donation = $this->route('goodsDonation');
             $need = $donation->aidNeed;
-            $remaining = max(0, $need->qty_needed - $need->qty_pledged + $donation->quantity);
+            $remaining = max(0, $need->qty_needed - $need->qty_fulfilled - $need->qty_pledged + $donation->quantity);
 
             if ($this->integer('quantity') > $remaining) {
                 $validator->errors()->add('quantity', "Jumlah maksimal {$remaining} sesuai sisa kebutuhan.");

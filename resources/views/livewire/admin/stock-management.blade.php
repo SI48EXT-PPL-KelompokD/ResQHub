@@ -49,6 +49,26 @@
         </div>
 
         <div class="flex items-center space-x-3 shrink-0">
+            <a 
+                href="{{ route('admin.donation-receipts.index') }}"
+                wire:navigate
+                class="inline-flex items-center space-x-2 px-3.5 py-2.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-xl text-xs sm:text-sm font-semibold transition duration-150"
+            >
+                <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+                </svg>
+                <span>Penerimaan Donasi</span>
+            </a>
+            <a 
+                href="{{ route('admin.distributions.index') }}"
+                wire:navigate
+                class="inline-flex items-center space-x-2 px-3.5 py-2.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-xl text-xs sm:text-sm font-semibold transition duration-150"
+            >
+                <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4" />
+                </svg>
+                <span>Penyaluran</span>
+            </a>
             <button 
                 wire:click="openIncomingModal"
                 class="inline-flex items-center space-x-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs sm:text-sm font-semibold shadow-xs shadow-blue-500/20 transition duration-150 active:scale-95 cursor-pointer"
@@ -892,6 +912,7 @@
                             </span>
                         </div>
                     </div>
+                    @error('needItemId') <span class="text-rose-600 text-xs mt-1 block font-medium">{{ $message }}</span> @enderror
 
                     <!-- Jumlah yang Dibutuhkan -->
                     <div>
@@ -924,7 +945,7 @@
 
                         <!-- Tenggat Waktu (Deadline) -->
                         <div>
-                            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Tenggat Waktu</label>
+                            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Tenggat Waktu <span class="text-[10px] font-normal text-rose-500 normal-case">(Wajib jika Mendesak)</span></label>
                             <input 
                                 type="date" 
                                 wire:model="needDeadline"

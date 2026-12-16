@@ -2,6 +2,7 @@
 
 namespace App\Policies;
 
+use App\Models\Shelter;
 use App\Models\SosRequest;
 use App\Models\User;
 
@@ -63,7 +64,8 @@ class SosRequestPolicy
 
     /**
      * Kejadian koordinator ditentukan dari posko yang dikelolanya.
-     * SOS yang belum terkait kejadian terbuka untuk semua koordinator agar tidak terlewat.
+     * SOS yang belum terkait kejadian, atau terkait kejadian yang belum memiliki posko,
+     * terbuka untuk semua koordinator agar tidak terlewat. Sama dengan SosRequest::scopeForCoordinator().
      */
     private function coordinates(User $user, SosRequest $sos): bool
     {
@@ -72,6 +74,7 @@ class SosRequestPolicy
         }
 
         return $sos->disaster_event_id === null
-            || $user->managedShelters()->where('disaster_event_id', $sos->disaster_event_id)->exists();
+            || $user->managedShelters()->where('disaster_event_id', $sos->disaster_event_id)->exists()
+            || ! Shelter::query()->where('disaster_event_id', $sos->disaster_event_id)->exists();
     }
 }

@@ -1,1 +1,1 @@
-//
+import './sos-location';

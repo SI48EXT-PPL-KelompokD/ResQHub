@@ -7,9 +7,7 @@ use App\Models\TaskReport;
 use App\Models\User;
 use App\Models\VolunteerTask;
 use App\Notifications\TaskReportSubmitted;
-use App\Notifications\TaskUpdated;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 class TaskReportService
@@ -108,13 +106,11 @@ class TaskReportService
      *
      * @return VolunteerTask|null tugas yang otomatis diselesaikan
      */
-    public function confirm(TaskReport $report): ?VolunteerTask
+    public function confirm(TaskReport $report, User $operator): ?VolunteerTask
     {
-        $report->update(['confirmed_at' => now()]);
-
         $task = $report->assignment?->volunteerTask;
 
-        if ($task && $this->finalizeTaskFromReports($task)) {
+        if ($task && app(TaskCompletionService::class)->finish($task, $report, $operator)) {
             return $task;
         }
 
@@ -154,73 +150,6 @@ class TaskReportService
         }
 
         return $paths;
-    }
-
-    /**
-     * Tugas selesai otomatis bila setiap relawan yang menerima tugas sudah
-     * mengirim laporan selesai dan laporannya dikonfirmasi koordinator.
-     */
-    private function allDoneReportsConfirmed(VolunteerTask $task): bool
-    {
-        $assignments = $task->assignments()
-            ->whereIn('status', ['diterima', 'selesai'])
-            ->get();
-
-        if ($assignments->isEmpty()) {
-            return false;
-        }
-
-        return $assignments->every(
-            fn (TaskAssignment $assignment) => $assignment->reports()
-                ->where('type', 'selesai')
-                ->whereNotNull('confirmed_at')
-                ->exists()
-        );
-    }
-
-    private function finalizeTaskFromReports(VolunteerTask $task): bool
-    {
-        if (! in_array($task->status, ['terbuka', 'berjalan'], true) || ! $this->allDoneReportsConfirmed($task)) {
-            return false;
-        }
-
-        DB::transaction(function () use ($task) {
-            $task->assignments()
-                ->where('status', 'diterima')
-                ->update(['status' => 'selesai', 'updated_at' => now()]);
-
-            $task->assignments()
-                ->where('status', 'ditawarkan')
-                ->update([
-                    'status' => 'ditolak',
-                    'reject_reason' => 'Tugas sudah diselesaikan.',
-                    'updated_at' => now(),
-                ]);
-
-            $task->update(['status' => 'selesai']);
-
-            // SOS asal ikut selesai bila tidak ada tugas lain yang masih aktif.
-            if ($task->sos_request_id) {
-                $otherOpenTask = VolunteerTask::query()
-                    ->where('sos_request_id', $task->sos_request_id)
-                    ->whereIn('status', ['terbuka', 'berjalan'])
-                    ->exists();
-
-                if (! $otherOpenTask) {
-                    DB::table('sos_requests')
-                        ->where('id', $task->sos_request_id)
-                        ->update(['status' => 'selesai', 'updated_at' => now()]);
-                }
-            }
-
-            $task->assignments()
-                ->where('status', 'selesai')
-                ->with('volunteerProfile.user')
-                ->get()
-                ->each(fn (TaskAssignment $assignment) => $assignment->volunteerProfile?->user?->notify(new TaskUpdated($task)));
-        });
-
-        return true;
     }
 
     private function notifyCoordinators(TaskReport $report): void

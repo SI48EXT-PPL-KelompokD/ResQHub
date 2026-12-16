@@ -52,11 +52,11 @@
         Belum punya akun? <a href="{{ route('register') }}" class="rq-link">Daftar sekarang</a>
     </p>
 
-    @if (app()->environment('local'))
-        <details class="mt-5 text-sm text-slate-700">
-            <summary class="cursor-pointer font-semibold">Akun demo untuk pengujian</summary>
-            <p class="mt-2 text-[13px] text-slate-600">Klik salah satu untuk mengisi form. Kata sandi semua akun: password.</p>
-            <div class="mt-2 grid grid-cols-2 gap-1.5">
+    @env(['local', 'staging'])
+        <details class="mt-5 text-sm text-slate-700" @if (app()->environment('staging')) open @endif>
+            <summary class="cursor-pointer font-semibold text-ink">Akun demo</summary>
+            <p class="mt-2">Pilih peran untuk mengisi formulir. Kata sandi bersama <code class="font-semibold text-ink">password</code>.</p>
+            <div class="mt-3 grid gap-2 sm:grid-cols-2">
                 @foreach ([
                     'Admin' => 'admin@resqhub.id',
                     'Koordinator' => 'koordinator.budi@resqhub.id',
@@ -65,9 +65,14 @@
                     'Donatur' => 'donatur.anisa@resqhub.id',
                     'Warga' => 'warga.ahmad@resqhub.id',
                 ] as $label => $email)
-                    <button type="button" onclick="document.getElementById('login').value='{{ $email }}';document.getElementById('password').value='password'" class="h-9 cursor-pointer rounded-md border border-line bg-white px-3 text-left text-[13px] font-medium hover:border-ink">{{ $label }}</button>
+                    <button type="button" data-email="{{ $email }}"
+                        onclick="document.getElementById('login').value = this.dataset.email; document.getElementById('password').value = 'password'; document.getElementById('login').focus()"
+                        class="min-h-11 cursor-pointer rounded-md border border-line bg-white px-3 py-2 text-left hover:border-ink focus-visible:outline-2 focus-visible:outline-brand-600">
+                        <span class="block font-semibold text-ink">{{ $label }}</span>
+                        <span class="block break-all text-[13px]">{{ $email }}</span>
+                    </button>
                 @endforeach
             </div>
         </details>
-    @endif
+    @endenv
 @endcomponent
