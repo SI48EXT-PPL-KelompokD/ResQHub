@@ -7,17 +7,19 @@ use App\Models\SosRequest;
 use App\Models\TaskAssignment;
 use App\Models\TaskReport;
 use App\Models\User;
-use App\Models\VolunteerProfile;
 use App\Models\VolunteerTask;
 use App\Notifications\TaskOfferReceived;
-use App\Notifications\TaskReportSubmitted;
 use App\Notifications\TaskUpdated;
-use Illuminate\Database\Eloquent\Collection;
+use App\Services\TaskCancellationService;
+use App\Services\TaskCompletionService;
+use App\Services\TaskOfferService;
+use App\Services\TaskReportService;
+use App\Services\VolunteerRecommendationService;
+use App\Support\GeoDistance;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -385,89 +387,17 @@ class TaskManager extends Component
             return;
         }
 
-        $validated = $this->validate([
-            'sosRequestId' => ['nullable', 'integer'],
-            'title' => ['required', 'string', 'max:255'],
-            'description' => ['required', 'string'],
-            'skillId' => ['required', 'integer', 'exists:skills,id'],
-            'quota' => ['required', 'integer', 'min:1', 'max:50'],
-            'startAt' => ['required', 'date'],
-            'endAt' => ['required', 'date', 'after:startAt'],
-            'shelterId' => ['nullable', 'integer', 'exists:shelters,id'],
-            'lat' => ['required', 'numeric', 'between:-90,90'],
-            'lng' => ['required', 'numeric', 'between:-180,180'],
-        ], [
-            'title.required' => 'Judul tugas wajib diisi.',
-            'description.required' => 'Deskripsi tugas wajib diisi.',
-            'skillId.required' => 'Keahlian yang dibutuhkan wajib dipilih.',
-            'quota.required' => 'Kuota relawan wajib diisi.',
-            'quota.integer' => 'Kuota relawan harus berupa angka.',
-            'quota.min' => 'Kuota relawan minimal 1 orang.',
-            'quota.max' => 'Kuota relawan maksimal 50 orang.',
-            'startAt.required' => 'Waktu mulai wajib diisi.',
-            'endAt.after' => 'Waktu selesai harus setelah waktu mulai.',
-            'lat.required' => 'Lokasi tugas wajib ditentukan.',
-        ]);
+        $validated = $this->validateTaskForm(withSos: true);
 
-        $coordinator = $this->currentUser();
-
-        $task = DB::transaction(function () use ($validated, $coordinator) {
-            $sos = null;
-            if ($validated['sosRequestId'] !== null) {
-                $sos = SosRequest::query()->open()->forCoordinator($coordinator)->lockForUpdate()->find($validated['sosRequestId']);
-                if (! $sos) {
-                    throw ValidationException::withMessages(['sosRequestId' => 'SOS ini tidak tersedia untuk penugasan.']);
-                }
-            }
-
-            $eventId = $sos?->disaster_event_id
-                ?? DB::table('disaster_events')->where('status', 'aktif')->value('id')
-                ?? DB::table('disaster_events')->value('id');
-            if (! $eventId) {
-                $this->notify('Belum ada kejadian bencana aktif. Tugas tidak dapat dibuat.', 'error');
-
-                return null;
-            }
-
-            $task = VolunteerTask::create([
-                'disaster_event_id' => $eventId,
-                'shelter_id' => $validated['shelterId'] ?? null,
-                'sos_request_id' => $validated['sosRequestId'] ?? null,
-                'skill_id' => $validated['skillId'],
-                'title' => $validated['title'],
-                'description' => $validated['description'],
-                'lat' => $validated['lat'],
-                'lng' => $validated['lng'],
-                'quota' => (int) $validated['quota'],
-                'start_at' => $validated['startAt'],
-                'end_at' => $validated['endAt'],
-                'status' => 'terbuka',
-                'created_by' => $coordinator->id,
-            ]);
-
-            $profiles = VolunteerProfile::with('user')
-                ->whereIn('id', array_slice($this->selectedProfiles, 0, $validated['quota']))
-                ->whereHas('skills', fn ($query) => $query->where('skills.id', $validated['skillId']))
-                ->get();
-
-            foreach ($profiles as $profile) {
-                TaskAssignment::create([
-                    'volunteer_task_id' => $task->id,
-                    'volunteer_profile_id' => $profile->id,
-                    'status' => 'ditawarkan',
-                ]);
-
-                $profile->user?->notify(new TaskOfferReceived($task));
-            }
-
-            if ($sos?->isNew()) {
-                $sos->transitionTo(SosRequest::STATUS_HANDLED, $coordinator);
-            }
-
-            return $task;
-        });
+        $task = app(TaskOfferService::class)->createWithOffers(
+            $validated,
+            $this->currentUser(),
+            $this->selectedProfiles,
+        );
 
         if (! $task) {
+            $this->notify('Belum ada kejadian bencana aktif. Tugas tidak dapat dibuat.', 'error');
+
             return;
         }
 
@@ -494,27 +424,7 @@ class TaskManager extends Component
             return;
         }
 
-        $validated = $this->validate([
-            'title' => ['required', 'string', 'max:255'],
-            'description' => ['required', 'string'],
-            'skillId' => ['required', 'integer', 'exists:skills,id'],
-            'quota' => ['required', 'integer', 'min:1', 'max:50'],
-            'startAt' => ['required', 'date'],
-            'endAt' => ['required', 'date', 'after:startAt'],
-            'shelterId' => ['nullable', 'integer', 'exists:shelters,id'],
-            'lat' => ['required', 'numeric', 'between:-90,90'],
-            'lng' => ['required', 'numeric', 'between:-180,180'],
-        ], [
-            'title.required' => 'Judul tugas wajib diisi.',
-            'description.required' => 'Deskripsi tugas wajib diisi.',
-            'skillId.required' => 'Keahlian yang dibutuhkan wajib dipilih.',
-            'quota.required' => 'Kuota relawan wajib diisi.',
-            'quota.integer' => 'Kuota relawan harus berupa angka.',
-            'quota.min' => 'Kuota relawan minimal 1 orang.',
-            'quota.max' => 'Kuota relawan maksimal 50 orang.',
-            'endAt.after' => 'Waktu selesai harus setelah waktu mulai.',
-            'lat.required' => 'Lokasi tugas wajib ditentukan.',
-        ]);
+        $validated = $this->validateTaskForm();
 
         $task->update([
             'shelter_id' => $validated['shelterId'] ?? null,
@@ -534,58 +444,13 @@ class TaskManager extends Component
             ->get()
             ->each(fn (TaskAssignment $assignment) => $assignment->volunteerProfile?->user?->notify(new TaskUpdated($task)));
 
-        $offered = $this->sendOffersToSelected($task);
+        $offered = app(TaskOfferService::class)->offerSelected($task, $this->selectedProfiles, (int) $this->skillId);
 
         $this->notify($offered > 0
             ? "Perubahan tugas \"{$task->title}\" disimpan, {$offered} penawaran baru dikirim, dan relawan yang ditugaskan diberi notifikasi."
             : "Perubahan tugas \"{$task->title}\" disimpan dan relawan yang ditugaskan diberi notifikasi.");
 
         $this->closePanel();
-    }
-
-    private function sendOffersToSelected(VolunteerTask $task): int
-    {
-        if (empty($this->selectedProfiles) || ! in_array($task->status, ['terbuka', 'berjalan'], true)) {
-            return 0;
-        }
-
-        $taken = $task->assignments()
-            ->whereIn('status', ['ditawarkan', 'diterima', 'selesai'])
-            ->count();
-
-        $remaining = max(0, $task->quota - $taken);
-
-        if ($remaining === 0) {
-            return 0;
-        }
-
-        $profiles = VolunteerProfile::with('user')
-            ->whereIn('id', array_slice($this->selectedProfiles, 0, $remaining))
-            ->whereNotIn('id', $this->assignedProfileIds())
-            ->whereHas('skills', fn ($query) => $query->where('skills.id', $this->skillId))
-            ->get();
-
-        $sent = 0;
-
-        foreach ($profiles as $profile) {
-            $assignment = TaskAssignment::firstOrNew([
-                'volunteer_task_id' => $task->id,
-                'volunteer_profile_id' => $profile->id,
-            ]);
-
-            // Jangan turunkan penugasan yang sudah aktif menjadi "ditawarkan".
-            if ($assignment->exists && $assignment->status !== 'ditolak') {
-                continue;
-            }
-
-            $assignment->fill(['status' => 'ditawarkan', 'reject_reason' => null])->save();
-
-            $profile->user?->notify(new TaskOfferReceived($task));
-
-            $sent++;
-        }
-
-        return $sent;
     }
 
     public function reoffer(int $assignmentId): void
@@ -660,7 +525,7 @@ class TaskManager extends Component
             return;
         }
 
-        if (! $this->finishTask($task)) {
+        if (! app(TaskCompletionService::class)->finish($task, null, $this->currentUser())) {
             $this->notify('Status tugas sudah berubah. Muat ulang daftar tugas.', 'error');
 
             return;
@@ -714,16 +579,7 @@ class TaskManager extends Component
             return;
         }
 
-        $this->validate([
-            'cancelReason' => ['required', 'string', 'in:'.implode(',', self::CANCEL_REASONS).',lainnya'],
-            'cancelReasonOther' => ['nullable', 'string', 'min:5', 'max:200', 'required_if:cancelReason,lainnya'],
-        ], [
-            'cancelReason.required' => 'Alasan pembatalan wajib dipilih.',
-            'cancelReason.in' => 'Alasan pembatalan tidak valid.',
-            'cancelReasonOther.required_if' => 'Tulis alasan pembatalan lainnya.',
-            'cancelReasonOther.min' => 'Alasan pembatalan minimal 5 karakter.',
-            'cancelReasonOther.max' => 'Alasan pembatalan maksimal 200 karakter.',
-        ]);
+        $this->validateCancellationReason();
 
         $task = VolunteerTask::findOrFail($taskId);
 
@@ -744,36 +600,7 @@ class TaskManager extends Component
             return;
         }
 
-        DB::transaction(function () use ($task, $reason) {
-            $fresh = VolunteerTask::whereKey($task->id)->first();
-
-            if (! $fresh || $fresh->status !== 'terbuka') {
-                return;
-            }
-
-            $fresh->update([
-                'status' => 'dibatalkan',
-                'cancel_reason' => $reason,
-            ]);
-
-            $assignments = $fresh->assignments()
-                ->with('volunteerProfile.user')
-                ->get();
-
-            foreach ($assignments as $assignment) {
-                if (! in_array($assignment->status, ['ditawarkan', 'diterima'], true)) {
-                    continue;
-                }
-
-                $assignment->update([
-                    'status' => 'ditolak',
-                    'reject_reason' => 'Tugas dibatalkan: '.$reason,
-                ]);
-            }
-
-            $assignments
-                ->each(fn (TaskAssignment $assignment) => $assignment->volunteerProfile?->user?->notify(new TaskUpdated($fresh)));
-        });
+        app(TaskCancellationService::class)->cancel($task, $reason);
 
         $this->dismissCancelModal();
         $this->notify("Tugas \"{$task->title}\" dibatalkan. Seluruh penawaran ikut dibatalkan dan relawan menerima notifikasi.");
@@ -966,30 +793,12 @@ class TaskManager extends Component
 
         $this->validateReport();
 
-        $lat = is_numeric($this->reportLat) ? (float) $this->reportLat : (float) $task->lat;
-        $lng = is_numeric($this->reportLng) ? (float) $this->reportLng : (float) $task->lng;
-
-        $paths = [];
-
-        foreach ($this->reportPhotos as $photo) {
-            $paths[] = $photo->store('tasks', 'public');
-        }
-
-        $report = TaskReport::create([
-            'task_assignment_id' => $assignment->id,
+        $report = app(TaskReportService::class)->create($assignment, [
             'type' => $this->reportType,
-            'lat' => $lat,
-            'lng' => $lng,
-            'note' => trim($this->reportNote) !== '' ? trim($this->reportNote) : null,
-            'photo_path' => $paths[0] ?? null,
-            'photo_paths' => $paths !== [] ? $paths : null,
-        ]);
-
-        if ($this->reportType === 'selesai') {
-            $assignment->update(['status' => 'selesai']);
-        }
-
-        $this->notifyReportCoordinators($report);
+            'note' => $this->reportNote,
+            'lat' => $this->reportLat,
+            'lng' => $this->reportLng,
+        ], $this->reportPhotos);
 
         $distance = $report->distanceFromTaskMeters();
         $warning = $this->reportType === 'checkin' && $distance !== null && $distance > 1000;
@@ -997,7 +806,7 @@ class TaskManager extends Component
         $this->closeReportModal();
 
         if ($warning) {
-            $this->notify('Check-in tersimpan. Perhatian: lokasi Anda sekitar '.$this->formatDistance($distance).' dari titik tugas (lebih dari 1 km).', 'warning');
+            $this->notify('Check-in tersimpan. Perhatian: lokasi Anda sekitar '.GeoDistance::formatMeters($distance).' dari titik tugas (lebih dari 1 km).', 'warning');
         } else {
             $this->notify('Laporan '.$report->typeLabel().' berhasil dikirim dan menunggu konfirmasi koordinator.');
         }
@@ -1021,38 +830,12 @@ class TaskManager extends Component
 
         $this->validateReport();
 
-        $task = $report->assignment?->volunteerTask;
-        $lat = is_numeric($this->reportLat) ? (float) $this->reportLat : (float) ($task?->lat ?? $report->lat);
-        $lng = is_numeric($this->reportLng) ? (float) $this->reportLng : (float) ($task?->lng ?? $report->lng);
-
-        $previousPaths = $report->photoPaths();
-        $keptPaths = array_values(array_intersect($previousPaths, $this->reportExistingPhotos));
-        $newPaths = [];
-
-        foreach ($this->reportPhotos as $photo) {
-            $newPaths[] = $photo->store('tasks', 'public');
-        }
-
-        $paths = array_values(array_merge($keptPaths, $newPaths));
-
-        $report->update([
+        app(TaskReportService::class)->update($report, [
             'type' => $this->reportType,
-            'lat' => $lat,
-            'lng' => $lng,
-            'note' => trim($this->reportNote) !== '' ? trim($this->reportNote) : null,
-            'photo_path' => $paths[0] ?? null,
-            'photo_paths' => $paths !== [] ? $paths : null,
-        ]);
-
-        foreach (array_diff($previousPaths, $paths) as $removedPath) {
-            Storage::disk('public')->delete($removedPath);
-        }
-
-        if ($this->reportType === 'selesai') {
-            $report->assignment?->update(['status' => 'selesai']);
-        } elseif ($report->assignment?->status === 'selesai') {
-            $report->assignment?->update(['status' => 'diterima']);
-        }
+            'note' => $this->reportNote,
+            'lat' => $this->reportLat,
+            'lng' => $this->reportLng,
+        ], $this->reportPhotos, $this->reportExistingPhotos);
 
         $this->closeReportModal();
         $this->notify('Laporan '.$report->typeLabel().' berhasil diperbarui.');
@@ -1108,18 +891,9 @@ class TaskManager extends Component
             return;
         }
 
-        foreach ($report->photoPaths() as $photoPath) {
-            Storage::disk('public')->delete($photoPath);
-        }
+        app(TaskReportService::class)->delete($report);
 
-        if ($report->type === 'selesai') {
-            $report->assignment?->update(['status' => 'diterima']);
-        }
-
-        $typeLabel = $report->typeLabel();
-        $report->delete();
-
-        $this->notify('Laporan '.$typeLabel.' berhasil dihapus.');
+        $this->notify('Laporan '.$report->typeLabel().' berhasil dihapus.');
     }
 
     public function confirmReport(int $reportId): void
@@ -1140,9 +914,9 @@ class TaskManager extends Component
             return;
         }
 
-        $task = $report->assignment->volunteerTask;
+        $task = app(TaskReportService::class)->confirm($report, $this->currentUser());
 
-        if ($this->finishTask($task, $report)) {
+        if ($task) {
             $this->detailId = $task->id;
             $this->notify("Laporan {$report->typeLabel()} dikonfirmasi. Seluruh relawan sudah menyelesaikan tugas, status tugas \"{$task->title}\" menjadi Selesai.");
 
@@ -1153,79 +927,52 @@ class TaskManager extends Component
     }
 
     /**
-     * Tugas selesai otomatis bila setiap relawan yang menerima tugas sudah
-     * mengirim laporan selesai dan laporannya dikonfirmasi koordinator.
+     * @return array<string, mixed>
      */
-    private function allDoneReportsConfirmed(VolunteerTask $task): bool
+    private function validateTaskForm(bool $withSos = false): array
     {
-        $assignments = $task->assignments()
-            ->whereIn('status', ['diterima', 'selesai'])
-            ->get();
+        $rules = [
+            'title' => ['required', 'string', 'max:255'],
+            'description' => ['required', 'string'],
+            'skillId' => ['required', 'integer', 'exists:skills,id'],
+            'quota' => ['required', 'integer', 'min:1', 'max:50'],
+            'startAt' => ['required', 'date'],
+            'endAt' => ['required', 'date', 'after:startAt'],
+            'shelterId' => ['nullable', 'integer', 'exists:shelters,id'],
+            'lat' => ['required', 'numeric', 'between:-90,90'],
+            'lng' => ['required', 'numeric', 'between:-180,180'],
+        ];
 
-        if ($assignments->isEmpty()) {
-            return false;
+        if ($withSos) {
+            $rules['sosRequestId'] = ['nullable', 'integer'];
         }
 
-        return $assignments->every(
-            fn (TaskAssignment $assignment) => $assignment->reports()
-                ->where('type', 'selesai')
-                ->whereNotNull('confirmed_at')
-                ->exists()
-        );
+        return $this->validate($rules, [
+            'title.required' => 'Judul tugas wajib diisi.',
+            'description.required' => 'Deskripsi tugas wajib diisi.',
+            'skillId.required' => 'Keahlian yang dibutuhkan wajib dipilih.',
+            'quota.required' => 'Kuota relawan wajib diisi.',
+            'quota.integer' => 'Kuota relawan harus berupa angka.',
+            'quota.min' => 'Kuota relawan minimal 1 orang.',
+            'quota.max' => 'Kuota relawan maksimal 50 orang.',
+            'startAt.required' => 'Waktu mulai wajib diisi.',
+            'endAt.after' => 'Waktu selesai harus setelah waktu mulai.',
+            'lat.required' => 'Lokasi tugas wajib ditentukan.',
+        ]);
     }
 
-    private function finishTask(VolunteerTask $task, ?TaskReport $report = null): bool
+    private function validateCancellationReason(): void
     {
-        return DB::transaction(function () use ($task, $report): bool {
-            $operator = $this->currentUser();
-            $sos = $task->sos_request_id
-                ? SosRequest::query()->forCoordinator($operator)->lockForUpdate()->findOrFail($task->sos_request_id)
-                : null;
-            $task = VolunteerTask::query()->lockForUpdate()->findOrFail($task->id);
-            if ($report) {
-                $report = TaskReport::query()->lockForUpdate()->findOrFail($report->id);
-                if ($report->isConfirmed()) {
-                    return false;
-                }
-                $report->update(['confirmed_at' => now()]);
-            }
-
-            if (! in_array($task->status, ['terbuka', 'berjalan'], true)) {
-                return false;
-            }
-            $canFinish = $report
-                ? $this->allDoneReportsConfirmed($task)
-                : $task->assignments()->where('status', 'diterima')->exists();
-            if (! $canFinish) {
-                return false;
-            }
-
-            $task->assignments()
-                ->where('status', 'diterima')
-                ->update(['status' => 'selesai', 'updated_at' => now()]);
-
-            $task->assignments()
-                ->where('status', 'ditawarkan')
-                ->update([
-                    'status' => 'ditolak',
-                    'reject_reason' => 'Tugas sudah diselesaikan.',
-                    'updated_at' => now(),
-                ]);
-
-            $task->update(['status' => 'selesai']);
-
-            if ($sos?->isOpen() && ! $sos->volunteerTasks()->whereIn('status', ['terbuka', 'berjalan'])->exists()) {
-                $sos->transitionTo(SosRequest::STATUS_COMPLETED, $operator);
-            }
-
-            $task->assignments()
-                ->where('status', 'selesai')
-                ->with('volunteerProfile.user')
-                ->get()
-                ->each(fn (TaskAssignment $assignment) => $assignment->volunteerProfile?->user?->notify(new TaskUpdated($task)));
-
-            return true;
-        });
+        $this->validate([
+            'cancelReason' => ['required', 'string', 'in:'.implode(',', self::CANCEL_REASONS).',lainnya'],
+            'cancelReasonOther' => ['nullable', 'string', 'min:5', 'max:200', 'required_if:cancelReason,lainnya'],
+        ], [
+            'cancelReason.required' => 'Alasan pembatalan wajib dipilih.',
+            'cancelReason.in' => 'Alasan pembatalan tidak valid.',
+            'cancelReasonOther.required_if' => 'Tulis alasan pembatalan lainnya.',
+            'cancelReasonOther.min' => 'Alasan pembatalan minimal 5 karakter.',
+            'cancelReasonOther.max' => 'Alasan pembatalan maksimal 200 karakter.',
+        ]);
     }
 
     private function validateReport(): void
@@ -1279,17 +1026,6 @@ class TaskManager extends Component
             ->where('volunteer_task_id', $taskId)
             ->where('volunteer_profile_id', $profileId)
             ->first();
-    }
-
-    private function notifyReportCoordinators(TaskReport $report): void
-    {
-        $task = $report->assignment?->volunteerTask;
-
-        $recipients = $task && $task->created_by
-            ? User::whereKey($task->created_by)->get()
-            : User::whereIn('role', ['koordinator', 'admin'])->get();
-
-        $recipients->each(fn (User $user) => $user->notify(new TaskReportSubmitted($report)));
     }
 
     private function ownAssignment(int $assignmentId): ?TaskAssignment
@@ -1393,17 +1129,9 @@ class TaskManager extends Component
      */
     public function taskReports(int $taskId)
     {
-        $query = TaskReport::with(['assignment.volunteerProfile.user'])
-            ->whereHas('assignment', fn ($query) => $query->where('volunteer_task_id', $taskId))
-            ->orderBy('created_at')
-            ->orderBy('id');
+        $profileId = $this->isCoordinator() ? null : ($this->currentUser()->volunteerProfile?->id ?? 0);
 
-        if (! $this->isCoordinator()) {
-            $profileId = $this->currentUser()->volunteerProfile?->id;
-            $query->whereHas('assignment', fn ($query) => $query->where('volunteer_profile_id', $profileId ?? 0));
-        }
-
-        return $query->get();
+        return app(TaskReportService::class)->timeline($taskId, $profileId);
     }
 
     public function reportDistanceMeters(): ?float
@@ -1418,7 +1146,7 @@ class TaskManager extends Component
             return null;
         }
 
-        return $this->distanceBetweenMeters(
+        return GeoDistance::meters(
             (float) $this->reportLat,
             (float) $this->reportLng,
             (float) $task->lat,
@@ -1432,65 +1160,15 @@ class TaskManager extends Component
             return [];
         }
 
-        $start = $this->startAt ? Carbon::parse($this->startAt) : null;
-        $end = $this->endAt ? Carbon::parse($this->endAt) : null;
-
-        $assignedProfileIds = $this->assignedProfileIds();
-
-        $profiles = VolunteerProfile::with(['user', 'skills'])
-            ->where('availability', 'siap')
-            ->whereHas('skills', fn ($query) => $query->where('skills.id', $this->skillId))
-            ->get()
-            ->filter(fn (VolunteerProfile $profile) => $profile->user
-                && $profile->user->is_active
-                && ! in_array($profile->id, $assignedProfileIds, true));
-
-        $rows = [];
-
-        foreach ($profiles as $profile) {
-            $activeCount = DB::table('task_assignments')
-                ->join('volunteer_tasks', 'volunteer_tasks.id', '=', 'task_assignments.volunteer_task_id')
-                ->where('task_assignments.volunteer_profile_id', $profile->id)
-                ->whereIn('task_assignments.status', ['ditawarkan', 'diterima'])
-                ->whereIn('volunteer_tasks.status', ['terbuka', 'berjalan'])
-                ->count();
-
-            $conflict = $start && $end && DB::table('task_assignments')
-                ->join('volunteer_tasks', 'volunteer_tasks.id', '=', 'task_assignments.volunteer_task_id')
-                ->where('task_assignments.volunteer_profile_id', $profile->id)
-                ->whereIn('task_assignments.status', ['ditawarkan', 'diterima'])
-                ->whereIn('volunteer_tasks.status', ['terbuka', 'berjalan'])
-                ->when($this->editingId, fn ($query) => $query->where('volunteer_tasks.id', '!=', $this->editingId))
-                ->where('volunteer_tasks.start_at', '<', $end)
-                ->where('volunteer_tasks.end_at', '>', $start)
-                ->exists();
-
-            if ($conflict) {
-                continue;
-            }
-
-            $rows[] = [
-                'profile_id' => $profile->id,
-                'name' => $profile->user->name,
-                'distance' => $this->distanceKm(
-                    $profile->resolvedLatitude(),
-                    $profile->resolvedLongitude(),
-                    is_numeric($this->lat) ? (float) $this->lat : null,
-                    is_numeric($this->lng) ? (float) $this->lng : null,
-                ),
-                'active' => $activeCount,
-                'selected' => in_array($profile->id, $this->selectedProfiles, true),
-            ];
-        }
-
-        usort($rows, function (array $a, array $b) {
-            $distanceA = $a['distance'] ?? PHP_INT_MAX;
-            $distanceB = $b['distance'] ?? PHP_INT_MAX;
-
-            return [$distanceA, $a['active']] <=> [$distanceB, $b['active']];
-        });
-
-        return $rows;
+        return app(VolunteerRecommendationService::class)->candidates(
+            (int) $this->skillId,
+            $this->startAt ? Carbon::parse($this->startAt) : null,
+            $this->endAt ? Carbon::parse($this->endAt) : null,
+            is_numeric($this->lat) ? (float) $this->lat : null,
+            is_numeric($this->lng) ? (float) $this->lng : null,
+            $this->selectedProfiles,
+            $this->editingId,
+        );
     }
 
     public function offersForDetail(): array
@@ -1499,14 +1177,7 @@ class TaskManager extends Component
             return [];
         }
 
-        return DB::table('task_assignments')
-            ->join('volunteer_profiles', 'volunteer_profiles.id', '=', 'task_assignments.volunteer_profile_id')
-            ->join('users', 'users.id', '=', 'volunteer_profiles.user_id')
-            ->where('task_assignments.volunteer_task_id', $this->detailId)
-            ->select('task_assignments.id', 'task_assignments.status', 'users.name', 'volunteer_profiles.domicile_lat', 'volunteer_profiles.domicile_lng')
-            ->orderBy('users.name')
-            ->get()
-            ->all();
+        return app(TaskOfferService::class)->offersFor((int) $this->detailId);
     }
 
     public function myOfferStatus(int $taskId): ?string
@@ -1521,51 +1192,6 @@ class TaskManager extends Component
             ->where('volunteer_task_id', $taskId)
             ->where('volunteer_profile_id', $profileId)
             ->value('status');
-    }
-
-    private function distanceKm(?float $lat1, ?float $lng1, ?float $lat2, ?float $lng2): ?float
-    {
-        if ($lat1 === null || $lng1 === null || $lat2 === null || $lng2 === null) {
-            return null;
-        }
-
-        $earth = 6371;
-        $deltaLat = deg2rad($lat2 - $lat1);
-        $deltaLng = deg2rad($lng2 - $lng1);
-
-        $a = sin($deltaLat / 2) ** 2
-            + cos(deg2rad($lat1)) * cos(deg2rad($lat2)) * sin($deltaLng / 2) ** 2;
-
-        return round(2 * $earth * asin(min(1, sqrt($a))), 1);
-    }
-
-    private function distanceBetweenMeters(?float $lat1, ?float $lng1, ?float $lat2, ?float $lng2): ?float
-    {
-        if ($lat1 === null || $lng1 === null || $lat2 === null || $lng2 === null) {
-            return null;
-        }
-
-        $earth = 6371000;
-        $deltaLat = deg2rad($lat2 - $lat1);
-        $deltaLng = deg2rad($lng2 - $lng1);
-
-        $a = sin($deltaLat / 2) ** 2
-            + cos(deg2rad($lat1)) * cos(deg2rad($lat2)) * sin($deltaLng / 2) ** 2;
-
-        return round(2 * $earth * asin(min(1, sqrt($a))), 0);
-    }
-
-    private function formatDistance(?float $meters): string
-    {
-        if ($meters === null) {
-            return '-';
-        }
-
-        if ($meters >= 1000) {
-            return number_format($meters / 1000, 1, ',', '.').' km';
-        }
-
-        return number_format($meters, 0, ',', '.').' m';
     }
 
     public function notify(string $message, string $type = 'success'): void
