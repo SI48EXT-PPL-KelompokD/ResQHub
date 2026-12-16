@@ -144,6 +144,17 @@ class DisasterReportCitizenManageTest extends TestCase
             ->assertHasErrors('photos');
     }
 
+    public function test_edit_rejects_non_image_upload(): void
+    {
+        $report = $this->makeReport(1);
+
+        Livewire::actingAs($this->warga)
+            ->test(EditReport::class, ['report' => $report])
+            ->set('newPhotos', [UploadedFile::fake()->create('dokumen.pdf', 100, 'application/pdf')])
+            ->assertHasErrors('newPhotos.0')
+            ->assertCount('photos', 0);
+    }
+
     public function test_removed_photo_cannot_be_restored_when_slots_are_full(): void
     {
         $report = $this->makeReport(3);

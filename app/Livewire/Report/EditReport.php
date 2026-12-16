@@ -3,6 +3,7 @@
 namespace App\Livewire\Report;
 
 use App\Http\Requests\DisasterReport\UpdateDisasterReportRequest;
+use App\Livewire\Report\Concerns\ManagesReportPhotos;
 use App\Models\DisasterReport;
 use App\Services\DisasterReportService;
 use Livewire\Attributes\Layout;
@@ -15,6 +16,7 @@ use Livewire\WithFileUploads;
 #[Title('Ubah Laporan Kejadian - ResQHub')]
 class EditReport extends Component
 {
+    use ManagesReportPhotos;
     use WithFileUploads;
 
     #[Locked]
@@ -36,12 +38,6 @@ class EditReport extends Component
 
     public string $occurred_at = '';
 
-    /** Foto baru yang akan ditambahkan. */
-    public array $photos = [];
-
-    /** Penampung pilihan file baru sebelum digabung ke $photos. */
-    public array $newPhotos = [];
-
     /** ID foto lama yang ditandai untuk dihapus saat disimpan. */
     public array $removed_photo_ids = [];
 
@@ -58,33 +54,6 @@ class EditReport extends Component
         $this->lng = $report->lng;
         $this->address = $report->address;
         $this->occurred_at = $report->occurred_at->format('Y-m-d\TH:i');
-    }
-
-    public function updatedNewPhotos(): void
-    {
-        $this->validate([
-            'newPhotos.*' => ['image', 'mimes:jpg,jpeg,png', 'max:2048'],
-        ], [
-            'newPhotos.*.image' => 'File harus berupa gambar.',
-            'newPhotos.*.mimes' => 'Foto harus berformat JPG atau PNG.',
-            'newPhotos.*.max' => 'Ukuran setiap foto maksimal 2 MB.',
-        ]);
-
-        $this->photos = array_values(array_merge($this->photos, $this->newPhotos));
-        $this->newPhotos = [];
-
-        $slots = $this->availableSlots();
-
-        if (count($this->photos) > $slots) {
-            $this->photos = array_slice($this->photos, 0, $slots);
-            $this->addError('photos', 'Maksimal '.DisasterReport::MAX_PHOTOS.' foto per laporan.');
-        }
-    }
-
-    public function removePhoto(int $index): void
-    {
-        unset($this->photos[$index]);
-        $this->photos = array_values($this->photos);
     }
 
     /**
@@ -140,7 +109,7 @@ class EditReport extends Component
             'existingPhotos' => $report->photos,
             'disasterTypes' => DisasterReport::DISASTER_TYPES,
             'maxPhotos' => DisasterReport::MAX_PHOTOS,
-            'availableSlots' => $this->availableSlots(),
+            'availableSlots' => $this->availablePhotoSlots(),
         ]);
     }
 
@@ -152,7 +121,7 @@ class EditReport extends Component
     /**
      * Sisa slot foto baru setelah dikurangi foto lama yang dipertahankan.
      */
-    private function availableSlots(): int
+    protected function availablePhotoSlots(): int
     {
         $kept = $this->report()->photos->whereNotIn('id', $this->removed_photo_ids)->count();
 
