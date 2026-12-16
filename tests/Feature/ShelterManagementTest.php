@@ -6,6 +6,7 @@ use App\Livewire\Admin\ShelterManagement;
 use App\Models\DisasterEvent;
 use App\Models\Shelter;
 use App\Models\User;
+use App\Services\ShelterService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
@@ -783,8 +784,9 @@ class ShelterManagementTest extends TestCase
         ]);
 
         $asal->refresh();
-        $this->assertFalse($asal->canBeDeleted());
-        $this->assertContains('memiliki riwayat perpindahan pengungsi', $asal->delete_block_reasons);
+        $rules = app(ShelterService::class);
+        $this->assertFalse($rules->canBeDeleted($asal));
+        $this->assertContains('memiliki riwayat perpindahan pengungsi', $rules->deleteBlockReasons($asal));
     }
 
     public function test_occupancy_cannot_be_lowered_below_active_refugees(): void

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Livewire\Admin\Dashboard;
+use App\Livewire\Admin\ShelterFacilityManagement;
 use App\Livewire\Admin\ShelterManagement;
 use App\Livewire\Public\ShelterSearch;
 use App\Models\ActivityLog;
@@ -13,6 +14,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -139,8 +141,7 @@ class ShelterFacilityTest extends TestCase
         ]);
 
         Livewire::actingAs($siti)
-            ->test(ShelterManagement::class)
-            ->call('openDetailModal', $shelter->id, 'facilities')
+            ->test(ShelterFacilityManagement::class, ['shelterId' => $shelter->id])
             ->call('openFacilityCreateForm')
             ->assertSet('facilityFormMode', 'create')
             ->set('facility_type', 'laktasi')
@@ -171,8 +172,7 @@ class ShelterFacilityTest extends TestCase
         $this->assertTrue($shelter->facilities()->where('type', 'mck')->exists());
 
         Livewire::actingAs($siti)
-            ->test(ShelterManagement::class)
-            ->call('openDetailModal', $shelter->id, 'facilities')
+            ->test(ShelterFacilityManagement::class, ['shelterId' => $shelter->id])
             ->call('openFacilityCreateForm')
             ->set('facility_type', 'mck')
             ->set('facility_units', 3)
@@ -205,8 +205,7 @@ class ShelterFacilityTest extends TestCase
 
         // Posko Siti pertama sudah punya 'mck', posko kedua boleh punya 'mck' juga
         Livewire::actingAs($siti)
-            ->test(ShelterManagement::class)
-            ->call('openDetailModal', $newShelter->id, 'facilities')
+            ->test(ShelterFacilityManagement::class, ['shelterId' => $newShelter->id])
             ->call('openFacilityCreateForm')
             ->set('facility_type', 'mck')
             ->set('facility_units', 2)
@@ -228,8 +227,7 @@ class ShelterFacilityTest extends TestCase
         $facility = $shelter->facilities()->where('type', 'mck')->first();
 
         Livewire::actingAs($siti)
-            ->test(ShelterManagement::class)
-            ->call('openDetailModal', $shelter->id, 'facilities')
+            ->test(ShelterFacilityManagement::class, ['shelterId' => $shelter->id])
             ->call('openFacilityEditForm', $facility->id)
             ->assertSet('facilityFormMode', 'edit')
             ->set('facility_units', 5)
@@ -257,8 +255,7 @@ class ShelterFacilityTest extends TestCase
         $firstPhoto = UploadedFile::fake()->image('listrik_awal.jpg', 640, 480);
 
         Livewire::actingAs($siti)
-            ->test(ShelterManagement::class)
-            ->call('openDetailModal', $shelter->id, 'facilities')
+            ->test(ShelterFacilityManagement::class, ['shelterId' => $shelter->id])
             ->call('openFacilityCreateForm')
             ->set('facility_type', 'listrik')
             ->set('facility_units', 2)
@@ -281,8 +278,7 @@ class ShelterFacilityTest extends TestCase
         $replacementPhoto = UploadedFile::fake()->image('listrik_perbaikan.png', 800, 600);
 
         Livewire::actingAs($siti)
-            ->test(ShelterManagement::class)
-            ->call('openDetailModal', $shelter->id, 'facilities')
+            ->test(ShelterFacilityManagement::class, ['shelterId' => $shelter->id])
             ->call('openFacilityEditForm', $facility->id)
             ->set('facility_condition', 'baik')
             ->set('facility_note', 'Kabel panel sudah diperbaiki')
@@ -307,8 +303,7 @@ class ShelterFacilityTest extends TestCase
         $invalidFile = UploadedFile::fake()->create('dokumen.pdf', 500, 'application/pdf');
 
         Livewire::actingAs($siti)
-            ->test(ShelterManagement::class)
-            ->call('openDetailModal', $shelter->id, 'facilities')
+            ->test(ShelterFacilityManagement::class, ['shelterId' => $shelter->id])
             ->call('openFacilityCreateForm')
             ->set('facility_type', 'ramah_anak')
             ->set('facility_units', 1)
@@ -340,8 +335,7 @@ class ShelterFacilityTest extends TestCase
         $shelter = Shelter::where('coordinator_id', $siti->id)->first();
 
         Livewire::actingAs($siti)
-            ->test(ShelterManagement::class)
-            ->call('openDetailModal', $shelter->id, 'facilities')
+            ->test(ShelterFacilityManagement::class, ['shelterId' => $shelter->id])
             ->call('openFacilityCreateForm')
             ->set('facility_photo', UploadedFile::fake()->create('dokumen.pdf', 100, 'application/pdf'))
             ->assertHasErrors(['facility_photo'])
@@ -360,8 +354,7 @@ class ShelterFacilityTest extends TestCase
         $facility->update(['photo_path' => $path]);
 
         Livewire::actingAs($siti)
-            ->test(ShelterManagement::class)
-            ->call('openDetailModal', $shelter->id, 'facilities')
+            ->test(ShelterFacilityManagement::class, ['shelterId' => $shelter->id])
             ->call('openFacilityEditForm', $facility->id)
             ->call('markRemoveExistingFacilityPhoto')
             ->call('saveFacility')
@@ -414,14 +407,7 @@ class ShelterFacilityTest extends TestCase
         $budiShelter = Shelter::where('coordinator_id', $budi->id)->first();
 
         Livewire::actingAs($siti)
-            ->test(ShelterManagement::class)
-            ->set('detailShelterId', $budiShelter->id)
-            ->set('facilityFormMode', 'create')
-            ->set('facility_type', 'mck')
-            ->set('facility_units', 1)
-            ->set('facility_capacity', 10)
-            ->set('facility_condition', 'baik')
-            ->call('saveFacility')
+            ->test(ShelterFacilityManagement::class, ['shelterId' => $budiShelter->id])
             ->assertStatus(404);
     }
 
@@ -451,8 +437,7 @@ class ShelterFacilityTest extends TestCase
         $facility = ShelterFacility::factory()->create(['shelter_id' => $shelter->id, 'type' => 'mck']);
 
         Livewire::actingAs($coordinator)
-            ->test(ShelterManagement::class)
-            ->call('openDetailModal', $shelter->id, 'facilities')
+            ->test(ShelterFacilityManagement::class, ['shelterId' => $shelter->id])
             ->call('confirmDeleteFacility', $facility->id)
             ->assertSet('deletingFacilityId', $facility->id)
             ->call('destroyFacility')
@@ -467,8 +452,7 @@ class ShelterFacilityTest extends TestCase
         $facility = ShelterFacility::factory()->create(['shelter_id' => $shelter->id]);
 
         Livewire::actingAs($coordinator)
-            ->test(ShelterManagement::class)
-            ->call('openDetailModal', $shelter->id, 'facilities')
+            ->test(ShelterFacilityManagement::class, ['shelterId' => $shelter->id])
             ->call('confirmDeleteFacility', $facility->id)
             ->call('cancelDeleteFacility')
             ->assertSet('deletingFacilityId', null);
@@ -488,8 +472,7 @@ class ShelterFacilityTest extends TestCase
         ]);
 
         Livewire::actingAs($coordinator)
-            ->test(ShelterManagement::class)
-            ->call('openDetailModal', $shelter->id, 'facilities')
+            ->test(ShelterFacilityManagement::class, ['shelterId' => $shelter->id])
             ->call('confirmDeleteFacility', $facility->id)
             ->call('destroyFacility');
 
@@ -508,8 +491,7 @@ class ShelterFacilityTest extends TestCase
         $foreign = ShelterFacility::factory()->create();
 
         Livewire::actingAs($coordinator)
-            ->test(ShelterManagement::class)
-            ->call('openDetailModal', $shelter->id, 'facilities')
+            ->test(ShelterFacilityManagement::class, ['shelterId' => $shelter->id])
             ->call('confirmDeleteFacility', $foreign->id)
             ->assertStatus(404);
 
@@ -518,17 +500,32 @@ class ShelterFacilityTest extends TestCase
 
     public function test_coordinator_cannot_delete_facility_through_tampered_shelter_state(): void
     {
-        [$coordinator] = $this->coordinatorWithShelter();
+        [$coordinator, $shelter] = $this->coordinatorWithShelter();
         $foreign = ShelterFacility::factory()->create();
+
+        $component = Livewire::actingAs($coordinator)
+            ->test(ShelterFacilityManagement::class, ['shelterId' => $shelter->id]);
+
+        // ID posko pada komponen fasilitas dikunci sehingga tidak bisa diganti dari browser
+        $this->expectException(CannotUpdateLockedPropertyException::class);
+        $component->set('shelterId', $foreign->shelter_id);
+    }
+
+    public function test_facility_change_is_announced_on_the_shelter_page(): void
+    {
+        [$coordinator, $shelter] = $this->coordinatorWithShelter();
+        $facility = ShelterFacility::factory()->create(['shelter_id' => $shelter->id, 'type' => 'mck']);
+
+        Livewire::actingAs($coordinator)
+            ->test(ShelterFacilityManagement::class, ['shelterId' => $shelter->id])
+            ->call('confirmDeleteFacility', $facility->id)
+            ->call('destroyFacility')
+            ->assertDispatched('facility-changed', type: 'success');
 
         Livewire::actingAs($coordinator)
             ->test(ShelterManagement::class)
-            ->set('detailShelterId', $foreign->shelter_id)
-            ->set('deletingFacilityId', $foreign->id)
-            ->call('destroyFacility')
-            ->assertStatus(404);
-
-        $this->assertDatabaseHas('shelter_facilities', ['id' => $foreign->id]);
+            ->dispatch('facility-changed', type: 'success', message: 'Fasilitas berhasil dihapus.')
+            ->assertSee('Fasilitas berhasil dihapus.');
     }
 
     public function test_adding_and_updating_a_facility_are_recorded_in_activity_log(): void
@@ -536,8 +533,7 @@ class ShelterFacilityTest extends TestCase
         [$coordinator, $shelter] = $this->coordinatorWithShelter();
 
         $component = Livewire::actingAs($coordinator)
-            ->test(ShelterManagement::class)
-            ->call('openDetailModal', $shelter->id, 'facilities')
+            ->test(ShelterFacilityManagement::class, ['shelterId' => $shelter->id])
             ->call('openFacilityCreateForm')
             ->set('facility_type', 'air_bersih')
             ->set('facility_units', 2)

@@ -2,26 +2,21 @@
 
 namespace App\Livewire\Admin;
 
-use App\Models\ActivityLog;
 use App\Models\DisasterEvent;
 use App\Models\Shelter;
-use App\Models\ShelterFacility;
+use App\Services\ShelterService;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\On;
 use Livewire\Attributes\Title;
 use Livewire\Component;
-use Livewire\WithFileUploads;
 use Livewire\WithPagination;
 
 #[Layout('layouts.admin')]
 #[Title('Manajemen Posko Evakuasi')]
 class ShelterManagement extends Component
 {
-    use WithFileUploads;
     use WithPagination;
-
-    protected const FACILITY_PHOTO_RULE = 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048';
 
     // Filter & Search
     public string $search = '';
@@ -77,32 +72,6 @@ class ShelterManagement extends Component
     public ?int $detailShelterId = null;
 
     public string $detailActiveTab = 'facilities'; // 'info' | 'facilities'
-
-    // Form state (Tambah / Edit Kondisi & Foto Fasilitas Posko - PBI-05 / SCRUM-25)
-    public string $facilityFormMode = ''; // '' | 'create' | 'edit'
-
-    public ?int $editingFacilityId = null;
-
-    public string $facility_type = '';
-
-    public $facility_units = 1;
-
-    public $facility_capacity = 0;
-
-    public string $facility_condition = 'baik';
-
-    public string $facility_note = '';
-
-    public $facility_photo = null;
-
-    public ?string $existing_facility_photo_path = null;
-
-    public bool $remove_existing_facility_photo = false;
-
-    // Dialog konfirmasi hapus fasilitas (PBI-05 / SCRUM-25)
-    public ?int $deletingFacilityId = null;
-
-    public string $deletingFacilityLabel = '';
 
     // Modal state (Update Okupansi Pengungsi)
     public bool $showOccupancyModal = false;
@@ -220,13 +189,7 @@ class ShelterManagement extends Component
      */
     public function openEditModal(int $shelterId): void
     {
-        $user = auth()->user();
-        $query = Shelter::query();
-        if (! $user->isAdmin()) {
-            $query->where('coordinator_id', $user->id);
-        }
-
-        $shelter = $query->findOrFail($shelterId);
+        $shelter = $this->findAuthorizedShelter($shelterId);
 
         $this->editingShelterId = $shelter->id;
         $this->edit_disaster_event_id = $shelter->disaster_event_id;
@@ -287,17 +250,11 @@ class ShelterManagement extends Component
      */
     public function update(): void
     {
-        $user = auth()->user();
-        $query = Shelter::query();
-        if (! $user->isAdmin()) {
-            $query->where('coordinator_id', $user->id);
-        }
-
-        $shelter = $query->findOrFail($this->editingShelterId);
+        $shelter = $this->findAuthorizedShelter((int) $this->editingShelterId);
         $minCapacity = max(1, (int) $shelter->occupancy);
 
         // Aturan bisnis: Status Ditutup hanya dapat dipilih bila occupancy == 0
-        if ($this->edit_status === 'ditutup' && ! $shelter->canBeClosed()) {
+        if ($this->edit_status === 'ditutup' && ! app(ShelterService::class)->canBeClosed($shelter)) {
             $this->addError('edit_status', "Posko tidak dapat ditutup karena masih terdapat {$shelter->occupancy} jiwa pengungsi aktif. Pengungsi harus dipindahkan atau dipulangkan terlebih dahulu.");
 
             return;
@@ -392,18 +349,12 @@ class ShelterManagement extends Component
      */
     public function confirmDelete(int $shelterId): void
     {
-        $user = auth()->user();
-        $query = Shelter::query();
-        if (! $user->isAdmin()) {
-            $query->where('coordinator_id', $user->id);
-        }
-
-        $shelter = $query->findOrFail($shelterId);
+        $shelter = $this->findAuthorizedShelter($shelterId);
 
         $this->deletingShelterId = $shelter->id;
         $this->deletingShelterName = $shelter->name;
-        $this->deletingShelterCanBeDeleted = $shelter->canBeDeleted();
-        $this->deletingShelterBlockReasons = $shelter->delete_block_reasons;
+        $this->deletingShelterBlockReasons = app(ShelterService::class)->deleteBlockReasons($shelter);
+        $this->deletingShelterCanBeDeleted = $this->deletingShelterBlockReasons === [];
         $this->showDeleteModal = true;
     }
 
@@ -439,16 +390,12 @@ class ShelterManagement extends Component
      */
     public function destroy(): void
     {
-        $user = auth()->user();
-        $query = Shelter::query();
-        if (! $user->isAdmin()) {
-            $query->where('coordinator_id', $user->id);
-        }
+        $shelter = $this->findAuthorizedShelter((int) $this->deletingShelterId);
 
-        $shelter = $query->findOrFail($this->deletingShelterId);
+        $blockReasons = app(ShelterService::class)->deleteBlockReasons($shelter);
 
-        if (! $shelter->canBeDeleted()) {
-            $reasons = implode(', ', $shelter->delete_block_reasons);
+        if ($blockReasons !== []) {
+            $reasons = implode(', ', $blockReasons);
             $this->notification = [
                 'type' => 'error',
                 'message' => "Posko '{$shelter->name}' tidak dapat dihapus karena {$reasons}. Sesuai SOP, posko hanya dapat ditutup.",
@@ -482,13 +429,7 @@ class ShelterManagement extends Component
      */
     public function openOccupancyModal(int $shelterId): void
     {
-        $user = auth()->user();
-        $query = Shelter::query();
-        if (! $user->isAdmin()) {
-            $query->where('coordinator_id', $user->id);
-        }
-
-        $shelter = $query->findOrFail($shelterId);
+        $shelter = $this->findAuthorizedShelter($shelterId);
 
         $this->selectedShelterId = $shelter->id;
         $this->selectedShelterName = $shelter->name;
@@ -638,13 +579,7 @@ class ShelterManagement extends Component
      */
     protected function findAuthorizedShelter(int $shelterId): Shelter
     {
-        $user = auth()->user();
-        $query = Shelter::query();
-        if (! $user->isAdmin()) {
-            $query->where('coordinator_id', $user->id);
-        }
-
-        return $query->findOrFail($shelterId);
+        return Shelter::query()->managedBy(auth()->user())->findOrFail($shelterId);
     }
 
     /**
@@ -656,7 +591,6 @@ class ShelterManagement extends Component
 
         $this->detailShelterId = $shelter->id;
         $this->detailActiveTab = in_array($tab, ['info', 'facilities']) ? $tab : 'facilities';
-        $this->resetFacilityForm();
         $this->showDetailModal = true;
     }
 
@@ -666,9 +600,6 @@ class ShelterManagement extends Component
     public function setDetailTab(string $tab): void
     {
         $this->detailActiveTab = in_array($tab, ['info', 'facilities']) ? $tab : 'facilities';
-        if ($this->detailActiveTab !== 'facilities') {
-            $this->resetFacilityForm();
-        }
     }
 
     /**
@@ -678,284 +609,15 @@ class ShelterManagement extends Component
     {
         $this->showDetailModal = false;
         $this->detailShelterId = null;
-        $this->resetFacilityForm();
     }
 
     /**
-     * Reset seluruh state form fasilitas posko.
+     * Tampilkan notifikasi dari komponen fasilitas dan segarkan ringkasan posko.
      */
-    protected function resetFacilityForm(): void
+    #[On('facility-changed')]
+    public function showFacilityNotification(string $type, string $message): void
     {
-        $this->deletingFacilityId = null;
-        $this->deletingFacilityLabel = '';
-        $this->facilityFormMode = '';
-        $this->editingFacilityId = null;
-        $this->facility_type = '';
-        $this->facility_units = 1;
-        $this->facility_capacity = 0;
-        $this->facility_condition = 'baik';
-        $this->facility_note = '';
-        $this->facility_photo = null;
-        $this->existing_facility_photo_path = null;
-        $this->remove_existing_facility_photo = false;
-        $this->resetValidation([
-            'facility_type',
-            'facility_units',
-            'facility_capacity',
-            'facility_condition',
-            'facility_note',
-            'facility_photo',
-        ]);
-    }
-
-    /**
-     * Buka form tambah fasilitas baru pada posko yang sedang dibuka.
-     */
-    public function openFacilityCreateForm(): void
-    {
-        $shelter = $this->findAuthorizedShelter((int) $this->detailShelterId);
-        $this->resetFacilityForm();
-        $this->detailActiveTab = 'facilities';
-
-        // Pilih otomatis jenis fasilitas pertama yang belum terdaftar jika tersedia
-        $existingTypes = $shelter->facilities()->pluck('type')->toArray();
-        $availableTypes = array_diff(array_keys(ShelterFacility::TYPES), $existingTypes);
-        $this->facility_type = ! empty($availableTypes) ? (string) reset($availableTypes) : '';
-
-        $this->facilityFormMode = 'create';
-    }
-
-    /**
-     * Buka form edit kondisi, jumlah, dan foto bukti fasilitas posko.
-     */
-    public function openFacilityEditForm(int $facilityId): void
-    {
-        $shelter = $this->findAuthorizedShelter((int) $this->detailShelterId);
-        $facility = ShelterFacility::where('shelter_id', $shelter->id)->findOrFail($facilityId);
-
-        $this->resetFacilityForm();
-        $this->detailActiveTab = 'facilities';
-        $this->editingFacilityId = $facility->id;
-        $this->facility_type = $facility->type;
-        $this->facility_units = $facility->units;
-        $this->facility_capacity = $facility->capacity;
-        $this->facility_condition = $facility->condition;
-        $this->facility_note = (string) ($facility->note ?? '');
-        $this->existing_facility_photo_path = $facility->photo_path;
-        $this->facilityFormMode = 'edit';
-    }
-
-    /**
-     * Batalkan input tambah/edit fasilitas dan kembali ke daftar fasilitas.
-     */
-    public function cancelFacilityForm(): void
-    {
-        $this->resetFacilityForm();
-    }
-
-    /**
-     * Tandai foto fasilitas eksisting untuk dihapus saat disimpan.
-     */
-    public function markRemoveExistingFacilityPhoto(): void
-    {
-        $this->remove_existing_facility_photo = true;
-        $this->existing_facility_photo_path = null;
-    }
-
-    /**
-     * Pesan validasi foto bukti kondisi fasilitas.
-     */
-    protected function facilityPhotoMessages(): array
-    {
-        return [
-            'facility_photo.image' => 'Bukti foto harus berupa file gambar yang valid.',
-            'facility_photo.mimes' => 'Format foto harus JPG, JPEG, PNG, atau WebP.',
-            'facility_photo.max' => 'Ukuran file foto bukti kondisi maksimal 2 MB.',
-        ];
-    }
-
-    /**
-     * Periksa foto segera setelah dipilih agar pesan kesalahan selalu sesuai file terbaru.
-     */
-    public function updatedFacilityPhoto(): void
-    {
-        $this->resetValidation('facility_photo');
-        $this->validateOnly('facility_photo', ['facility_photo' => self::FACILITY_PHOTO_RULE], $this->facilityPhotoMessages());
-    }
-
-    /**
-     * Simpan fasilitas baru atau perbarui kondisi & foto bukti fasilitas posko (PBI-05 / SCRUM-25).
-     */
-    public function saveFacility(): void
-    {
-        $shelter = $this->findAuthorizedShelter((int) $this->detailShelterId);
-        $isEdit = $this->facilityFormMode === 'edit' && $this->editingFacilityId !== null;
-
-        $uniqueRule = Rule::unique('shelter_facilities', 'type')
-            ->where(fn ($q) => $q->where('shelter_id', $shelter->id));
-
-        if ($isEdit) {
-            $uniqueRule->ignore($this->editingFacilityId);
-        }
-
-        $this->validate([
-            'facility_type' => [
-                'required',
-                Rule::in(array_keys(ShelterFacility::TYPES)),
-                $uniqueRule,
-            ],
-            'facility_units' => 'required|integer|min:1|max:10000',
-            'facility_capacity' => 'required|integer|min:0|max:100000',
-            'facility_condition' => ['required', Rule::in(array_keys(ShelterFacility::CONDITIONS))],
-            'facility_note' => 'nullable|string|max:255',
-            'facility_photo' => self::FACILITY_PHOTO_RULE,
-        ], [
-            'facility_type.required' => 'Pilih jenis fasilitas posko.',
-            'facility_type.in' => 'Jenis fasilitas posko tidak valid.',
-            'facility_type.unique' => 'Jenis fasilitas ini sudah terdaftar pada posko ini (tidak boleh duplikat).',
-            'facility_units.required' => 'Jumlah unit fasilitas wajib diisi.',
-            'facility_units.integer' => 'Jumlah unit fasilitas harus berupa bilangan bulat.',
-            'facility_units.min' => 'Jumlah unit fasilitas minimal 1.',
-            'facility_capacity.required' => 'Kapasitas layanan fasilitas wajib diisi.',
-            'facility_capacity.integer' => 'Kapasitas layanan harus berupa bilangan bulat.',
-            'facility_capacity.min' => 'Kapasitas layanan tidak boleh negatif.',
-            'facility_condition.required' => 'Pilih kondisi kelayakan fasilitas.',
-            'facility_condition.in' => 'Kondisi fasilitas tidak valid.',
-            'facility_note.max' => 'Catatan kondisi maksimal 255 karakter.',
-            ...$this->facilityPhotoMessages(),
-        ]);
-
-        if ($isEdit) {
-            $facility = ShelterFacility::where('shelter_id', $shelter->id)
-                ->findOrFail($this->editingFacilityId);
-            $oldPhotoPath = $facility->photo_path;
-            $photoPath = $oldPhotoPath;
-
-            if ($this->facility_photo) {
-                $photoPath = $this->facility_photo->store('facilities', 'public');
-            } elseif ($this->remove_existing_facility_photo) {
-                $photoPath = null;
-            }
-
-            $facility->fill([
-                'type' => $this->facility_type,
-                'units' => (int) $this->facility_units,
-                'capacity' => (int) $this->facility_capacity,
-                'condition' => $this->facility_condition,
-                'note' => trim($this->facility_note) !== '' ? trim($this->facility_note) : null,
-                'photo_path' => $photoPath,
-            ]);
-
-            // Simpan perubahan nilai sebelum disimpan agar riwayat mencatat nilai lama dan baru
-            $changes = [];
-            foreach ($facility->getDirty() as $field => $newValue) {
-                $changes[$field] = ['dari' => $facility->getOriginal($field), 'menjadi' => $newValue];
-            }
-            $facility->save();
-
-            if (! empty($changes)) {
-                ActivityLog::record(auth()->id(), $facility, 'fasilitas_diubah', [
-                    'shelter_id' => $shelter->id,
-                    'type' => $facility->type,
-                    'fields' => $changes,
-                ]);
-            }
-
-            // Foto lama baru dihapus setelah data baru berhasil tersimpan
-            if ($oldPhotoPath && $oldPhotoPath !== $photoPath) {
-                Storage::disk('public')->delete($oldPhotoPath);
-            }
-
-            $label = $facility->type_label;
-            $actionMessage = $this->facility_condition === 'tidak_berfungsi'
-                ? "Kondisi fasilitas '{$label}' diperbarui menjadi Tidak Berfungsi. Segera jadwalkan perbaikan!"
-                : "Data dan kondisi fasilitas '{$label}' berhasil diperbarui.";
-        } else {
-            $photoPath = $this->facility_photo
-                ? $this->facility_photo->store('facilities', 'public')
-                : null;
-
-            $facility = ShelterFacility::create([
-                'shelter_id' => $shelter->id,
-                'type' => $this->facility_type,
-                'units' => (int) $this->facility_units,
-                'capacity' => (int) $this->facility_capacity,
-                'condition' => $this->facility_condition,
-                'note' => trim($this->facility_note) !== '' ? trim($this->facility_note) : null,
-                'photo_path' => $photoPath,
-            ]);
-
-            ActivityLog::record(auth()->id(), $facility, 'fasilitas_ditambahkan', [
-                'shelter_id' => $shelter->id,
-                'type' => $facility->type,
-                'units' => $facility->units,
-                'capacity' => $facility->capacity,
-                'condition' => $facility->condition,
-            ]);
-
-            $actionMessage = "Fasilitas '{$facility->type_label}' berhasil ditambahkan ke posko '{$shelter->name}'.";
-        }
-
-        $this->resetFacilityForm();
-        $this->notification = [
-            'type' => $facility->condition === 'tidak_berfungsi' ? 'warning' : 'success',
-            'message' => $actionMessage,
-        ];
-    }
-
-    /**
-     * Buka dialog konfirmasi hapus fasilitas posko (PBI-05 / SCRUM-25).
-     */
-    public function confirmDeleteFacility(int $facilityId): void
-    {
-        $shelter = $this->findAuthorizedShelter((int) $this->detailShelterId);
-        $facility = ShelterFacility::where('shelter_id', $shelter->id)->findOrFail($facilityId);
-
-        $this->resetFacilityForm();
-        $this->deletingFacilityId = $facility->id;
-        $this->deletingFacilityLabel = $facility->type_label;
-    }
-
-    /**
-     * Batalkan penghapusan fasilitas.
-     */
-    public function cancelDeleteFacility(): void
-    {
-        $this->deletingFacilityId = null;
-        $this->deletingFacilityLabel = '';
-    }
-
-    /**
-     * Hapus fasilitas yang tidak lagi tersedia. Riwayat tetap tercatat pada log aktivitas.
-     */
-    public function destroyFacility(): void
-    {
-        $shelter = $this->findAuthorizedShelter((int) $this->detailShelterId);
-        $facility = ShelterFacility::where('shelter_id', $shelter->id)->findOrFail($this->deletingFacilityId);
-
-        $label = $facility->type_label;
-        $photoPath = $facility->photo_path;
-
-        // Log dicatat sebelum data dihapus, dengan salinan nilai terakhir fasilitas
-        ActivityLog::record(auth()->id(), $facility, 'fasilitas_dihapus', [
-            'shelter_id' => $shelter->id,
-            'type' => $facility->type,
-            'units' => $facility->units,
-            'capacity' => $facility->capacity,
-            'condition' => $facility->condition,
-        ]);
-
-        $facility->delete();
-
-        if ($photoPath) {
-            Storage::disk('public')->delete($photoPath);
-        }
-
-        $this->cancelDeleteFacility();
-        $this->notification = [
-            'type' => 'success',
-            'message' => "Fasilitas '{$label}' berhasil dihapus dari posko '{$shelter->name}'.",
-        ];
+        $this->notification = ['type' => $type, 'message' => $message];
     }
 
     /**
@@ -968,26 +630,18 @@ class ShelterManagement extends Component
         }
 
         $user = auth()->user();
-        $query = Shelter::with(['disasterEvent', 'coordinator', 'facilities']);
-
         // detailShelterId dapat dimanipulasi dari browser, jadi kepemilikan wajib diperiksa ulang
-        if (! $user->isAdmin()) {
-            $query->where('coordinator_id', $user->id);
-        }
-
-        return $query->find($this->detailShelterId);
+        return Shelter::with(['disasterEvent', 'coordinator', 'facilities'])
+            ->managedBy($user)
+            ->find($this->detailShelterId);
     }
 
     public function render()
     {
         $user = auth()->user();
 
-        $query = Shelter::query()->with(['disasterEvent', 'coordinator', 'facilities']);
-
-        // Jika bukan admin (koordinator posko), batasi hanya melihat posko kelolaan sendiri
-        if (! $user->isAdmin()) {
-            $query->where('coordinator_id', $user->id);
-        }
+        // Koordinator posko hanya melihat posko kelolaannya sendiri
+        $query = Shelter::query()->managedBy($user)->with(['disasterEvent', 'coordinator', 'facilities']);
 
         // Filter pencarian teks
         if (! empty(trim($this->search))) {
@@ -1018,12 +672,7 @@ class ShelterManagement extends Component
         }
 
         // Kalkulasi ringkasan metrik kapasitas untuk kartu widget
-        $statsQuery = Shelter::query();
-        if (! $user->isAdmin()) {
-            $statsQuery->where('coordinator_id', $user->id);
-        }
-
-        $allShelters = $statsQuery->get();
+        $allShelters = Shelter::query()->managedBy($user)->get();
         // Posko yang ditutup tidak lagi menyediakan daya tampung
         $operationalShelters = $allShelters->where('status', '!=', 'ditutup');
         $stats = [
