@@ -2,12 +2,14 @@
 
 namespace App\Http\Requests;
 
+use App\Http\Requests\Concerns\AidPackageRules;
 use App\Models\AidPackage;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
 class StoreAidPackageRequest extends FormRequest
 {
+    use AidPackageRules;
+
     public function authorize(): bool
     {
         return $this->user()?->can('create', AidPackage::class) ?? false;
@@ -15,18 +17,8 @@ class StoreAidPackageRequest extends FormRequest
 
     public function rules(): array
     {
-        return [
+        return array_merge([
             'name' => ['required', 'string', 'max:150', 'unique:aid_packages,name'],
-            'target' => ['required', Rule::in(['keluarga', 'jiwa', 'balita', 'lansia'])],
-            'description' => ['nullable', 'string', 'max:1000'],
-            'items' => ['required', 'array', 'min:1'],
-            'items.*.item_id' => [
-                'required',
-                'integer',
-                'distinct',
-                Rule::exists('items', 'id')->where(fn ($query) => $query->where('is_active', true)),
-            ],
-            'items.*.quantity' => ['required', 'integer', 'min:1'],
-        ];
+        ], $this->aidPackageContentRules());
     }
 }

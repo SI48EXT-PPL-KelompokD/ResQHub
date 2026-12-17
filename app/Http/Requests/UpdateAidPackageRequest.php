@@ -2,12 +2,15 @@
 
 namespace App\Http\Requests;
 
+use App\Http\Requests\Concerns\AidPackageRules;
 use App\Models\AidPackage;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class UpdateAidPackageRequest extends FormRequest
 {
+    use AidPackageRules;
+
     public function authorize(): bool
     {
         return $this->user()?->can('update', $this->route('aid_package')) ?? false;
@@ -18,19 +21,9 @@ class UpdateAidPackageRequest extends FormRequest
         /** @var AidPackage $package */
         $package = $this->route('aid_package');
 
-        return [
+        return array_merge([
             'name' => ['required', 'string', 'max:150', Rule::unique('aid_packages', 'name')->ignore($package?->id)],
-            'target' => ['required', Rule::in(['keluarga', 'jiwa', 'balita', 'lansia'])],
-            'description' => ['nullable', 'string', 'max:1000'],
-            'items' => ['required', 'array', 'min:1'],
-            'items.*.item_id' => [
-                'required',
-                'integer',
-                'distinct',
-                Rule::exists('items', 'id')->where(fn ($query) => $query->where('is_active', true)),
-            ],
-            'items.*.quantity' => ['required', 'integer', 'min:1'],
-        ];
+        ], $this->aidPackageContentRules());
     }
 
     protected function withValidator($validator): void

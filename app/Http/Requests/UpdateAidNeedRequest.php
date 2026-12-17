@@ -2,11 +2,13 @@
 
 namespace App\Http\Requests;
 
+use App\Http\Requests\Concerns\AidNeedRules;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
 class UpdateAidNeedRequest extends FormRequest
 {
+    use AidNeedRules;
+
     public function authorize(): bool
     {
         return $this->user()?->isKoordinator() ?? false;
@@ -14,16 +16,7 @@ class UpdateAidNeedRequest extends FormRequest
 
     public function rules(): array
     {
-        return [
-            'qty_needed' => ['required', 'integer', 'min:1'],
-            'priority' => ['required', Rule::in(['mendesak', 'tinggi', 'normal'])],
-            'deadline' => [
-                'nullable',
-                'date',
-                'after_or_equal:today',
-                'required_if:priority,mendesak',
-            ],
-        ];
+        return $this->aidNeedQuantityRules();
     }
 
     protected function withValidator($validator): void
