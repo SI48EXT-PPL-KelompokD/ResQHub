@@ -12,7 +12,9 @@ use App\Models\User;
 use App\Models\VolunteerProfile;
 use App\Models\VolunteerTask;
 use App\Notifications\SosStatusUpdatedNotification;
+use App\Services\TaskCancellationService;
 use App\Services\TaskOfferService;
+use App\Services\TaskReportService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
@@ -1082,6 +1084,71 @@ class VolunteerTaskTest extends TestCase
             ->assertHasErrors(['reportPhotos']);
 
         $this->assertSame(0, TaskReport::where('task_assignment_id', $assignment->id)->count());
+    }
+
+    public function test_service_menolak_laporan_baru_setelah_tugas_dibatalkan(): void
+    {
+        $relawan = $this->relawan();
+        $task = $this->tugasBaru(['title' => 'Tugas Batal Saat Laporan']);
+        $assignment = $task->assignments()->create([
+            'volunteer_profile_id' => $relawan->volunteerProfile->id,
+            'status' => 'diterima',
+        ]);
+
+        app(TaskCancellationService::class)->cancel($task, 'Kebutuhan sudah tertangani');
+
+        try {
+            app(TaskReportService::class)->create($assignment, [
+                'type' => 'progres',
+                'note' => 'Laporan terlambat',
+                'lat' => $task->lat,
+                'lng' => $task->lng,
+            ]);
+            $this->fail('Service seharusnya menolak laporan pada tugas yang dibatalkan.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('report', $exception->errors());
+        }
+
+        $this->assertDatabaseHas('task_assignments', ['id' => $assignment->id, 'status' => 'ditolak']);
+        $this->assertDatabaseMissing('task_reports', ['task_assignment_id' => $assignment->id]);
+    }
+
+    public function test_laporan_belum_dikonfirmasi_tetap_dapat_diubah_dan_dihapus_setelah_tugas_dibatalkan(): void
+    {
+        $relawan = $this->relawan();
+        $task = $this->tugasBaru(['title' => 'Tugas Batal Saat Ubah Laporan']);
+        $assignment = $task->assignments()->create([
+            'volunteer_profile_id' => $relawan->volunteerProfile->id,
+            'status' => 'diterima',
+        ]);
+        $report = TaskReport::create([
+            'task_assignment_id' => $assignment->id,
+            'type' => 'progres',
+            'lat' => $task->lat,
+            'lng' => $task->lng,
+            'note' => 'Catatan sebelum batal',
+        ]);
+
+        app(TaskCancellationService::class)->cancel($task, 'Kebutuhan sudah tertangani');
+
+        app(TaskReportService::class)->update($report, [
+            'type' => 'selesai',
+            'note' => 'Laporan diperbarui setelah pembatalan.',
+            'lat' => $task->lat,
+            'lng' => $task->lng,
+        ]);
+
+        $this->assertDatabaseHas('task_assignments', ['id' => $assignment->id, 'status' => 'ditolak']);
+        $this->assertDatabaseHas('task_reports', [
+            'id' => $report->id,
+            'type' => 'selesai',
+            'note' => 'Laporan diperbarui setelah pembatalan.',
+        ]);
+
+        app(TaskReportService::class)->delete($report->refresh());
+
+        $this->assertDatabaseHas('task_assignments', ['id' => $assignment->id, 'status' => 'ditolak']);
+        $this->assertDatabaseMissing('task_reports', ['id' => $report->id]);
     }
 
     public function test_relawan_dapat_mengubah_dan_menghapus_laporan_belum_dikonfirmasi(): void

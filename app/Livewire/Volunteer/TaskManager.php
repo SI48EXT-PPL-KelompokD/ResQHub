@@ -806,12 +806,18 @@ class TaskManager extends Component
 
         $this->validateReport();
 
-        $report = app(TaskReportService::class)->create($assignment, [
-            'type' => $this->reportType,
-            'note' => $this->reportNote,
-            'lat' => $this->reportLat,
-            'lng' => $this->reportLng,
-        ], $this->reportPhotos);
+        try {
+            $report = app(TaskReportService::class)->create($assignment, [
+                'type' => $this->reportType,
+                'note' => $this->reportNote,
+                'lat' => $this->reportLat,
+                'lng' => $this->reportLng,
+            ], $this->reportPhotos);
+        } catch (ValidationException $exception) {
+            $this->notify($exception->errors()['report'][0] ?? 'Tugas sudah tidak aktif.', 'error');
+
+            return;
+        }
 
         $distance = $report->distanceFromTaskMeters();
         $warning = $this->reportType === 'checkin' && $distance !== null && $distance > 1000;
@@ -843,13 +849,20 @@ class TaskManager extends Component
 
         $this->validateReport();
 
-        app(TaskReportService::class)->update($report, [
-            'type' => $this->reportType,
-            'note' => $this->reportNote,
-            'lat' => $this->reportLat,
-            'lng' => $this->reportLng,
-        ], $this->reportPhotos, $this->reportExistingPhotos);
+        try {
+            app(TaskReportService::class)->update($report, [
+                'type' => $this->reportType,
+                'note' => $this->reportNote,
+                'lat' => $this->reportLat,
+                'lng' => $this->reportLng,
+            ], $this->reportPhotos, $this->reportExistingPhotos);
+        } catch (ValidationException $exception) {
+            $this->notify($exception->errors()['report'][0] ?? 'Tugas sudah tidak aktif.', 'error');
 
+            return;
+        }
+
+        $report->refresh();
         $this->closeReportModal();
         $this->notify('Laporan '.$report->typeLabel().' berhasil diperbarui.');
     }
@@ -904,7 +917,13 @@ class TaskManager extends Component
             return;
         }
 
-        app(TaskReportService::class)->delete($report);
+        try {
+            app(TaskReportService::class)->delete($report);
+        } catch (ValidationException $exception) {
+            $this->notify($exception->errors()['report'][0] ?? 'Tugas sudah tidak aktif.', 'error');
+
+            return;
+        }
 
         $this->notify('Laporan '.$report->typeLabel().' berhasil dihapus.');
     }
