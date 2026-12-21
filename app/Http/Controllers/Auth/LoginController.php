@@ -58,7 +58,7 @@ class LoginController extends Controller
             ]);
         }
 
-        if (!Auth::attempt($attemptCredentials, $remember)) {
+        if (! Auth::attempt($attemptCredentials, $remember)) {
             RateLimiter::hit($throttleKey);
 
             throw ValidationException::withMessages([
@@ -71,7 +71,7 @@ class LoginController extends Controller
         $user = Auth::user();
 
         // Cek apakah akun aktif (FR-00A: Akun Koordinator dan Nakes harus diaktifkan oleh Admin)
-        if (!$user->is_active) {
+        if (! $user->is_active) {
             Auth::logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();

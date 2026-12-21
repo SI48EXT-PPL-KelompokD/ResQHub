@@ -6,7 +6,6 @@ use App\Models\AidNeed;
 use App\Models\Item;
 use App\Models\Shelter;
 use App\Models\Stock;
-use App\Models\StockMovement;
 use App\Services\StockService;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
@@ -26,48 +25,73 @@ class StockManagement extends Component
 
     // Filter & Search
     public string $search = '';
+
     public string $shelterFilter = '';
+
     public string $categoryFilter = '';
+
     public string $statusFilter = ''; // 'all', 'menipis', 'habis', 'aman'
 
     // Modals
     public bool $showIncomingModal = false;
+
     public bool $showAdjustModal = false;
+
     public bool $showDeleteModal = false;
+
     public bool $showHistoryModal = false;
+
     public bool $showNeedModal = false;
 
     // Form: Tambah Stok Masuk / Stok Awal
     public string|int $incomingShelterId = '';
+
     public string|int $incomingItemId = '';
+
     public string|int $incomingQuantity = '';
+
     public string $incomingSource = 'Stok Opname';
+
     public string|int $incomingMinThreshold = 10;
+
     public string $incomingNotes = '';
 
     // Form: Penyesuaian Stok (Ubah)
     public ?int $selectedStockId = null;
+
     public ?Stock $selectedStock = null;
+
     public string|int $adjustNewQuantity = '';
+
     public string $adjustReason = '';
+
     public string|int $adjustMinThreshold = '';
 
     // Form: Hapus Stok
     public ?int $deleteStockId = null;
+
     public ?Stock $deleteStock = null;
+
     public ?string $deleteBlockReason = null;
 
     // Form: Riwayat Mutasi
     public ?int $historyStockId = null;
+
     public ?Stock $historyStock = null;
 
     // Form: Ajukan Kebutuhan (PBI-11)
     public string|int $needShelterId = '';
+
     public string|int $needItemId = '';
+
     public ?Item $needItem = null;
+
     public ?Shelter $needShelter = null;
+
     public string|int $needQty = '';
+
     public string $needPriority = 'normal';
+
     public ?string $needDeadline = null;
 
     // Flash Notification
@@ -122,6 +146,7 @@ class StockManagement extends Component
     public function getAvailableSheltersProperty()
     {
         $stockService = app(StockService::class);
+
         return $stockService->getSheltersForUser(Auth::user());
     }
 
@@ -324,7 +349,7 @@ class StockManagement extends Component
         if ($this->deleteStock->quantity > 0) {
             $this->deleteBlockReason = "Stok masih memiliki {$this->deleteStock->quantity} {$this->deleteStock->item->unit}. Hanya stok dengan jumlah 0 yang dapat dihapus.";
         } elseif ($this->deleteStock->hasOpenNeeds()) {
-            $this->deleteBlockReason = "Posko ini masih memiliki pengajuan kebutuhan terbuka untuk barang ini. Tutup atau penuhi kebutuhan bantuan terlebih dahulu.";
+            $this->deleteBlockReason = 'Posko ini masih memiliki pengajuan kebutuhan terbuka untuk barang ini. Tutup atau penuhi kebutuhan bantuan terlebih dahulu.';
         }
 
         $this->showDeleteModal = true;
@@ -466,6 +491,7 @@ class StockManagement extends Component
 
         if ($duplicate) {
             $this->addError('needItemId', 'Barang tersebut masih memiliki kebutuhan terbuka di posko yang dipilih.');
+
             return;
         }
 
@@ -511,7 +537,7 @@ class StockManagement extends Component
 
         // Filter pencarian
         if ($this->search) {
-            $search = '%' . trim($this->search) . '%';
+            $search = '%'.trim($this->search).'%';
             $query->whereHas('item', function ($q) use ($search) {
                 $q->where('name', 'like', $search)
                     ->orWhere('category', 'like', $search)
@@ -565,4 +591,3 @@ class StockManagement extends Component
         ]);
     }
 }
-

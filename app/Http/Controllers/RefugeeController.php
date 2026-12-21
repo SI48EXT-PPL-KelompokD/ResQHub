@@ -17,8 +17,7 @@ class RefugeeController extends Controller
 {
     public function __construct(
         protected RefugeeService $refugeeService
-    ) {
-    }
+    ) {}
 
     /**
      * Ambil instance User model yang sedang terotentikasi.
@@ -28,7 +27,7 @@ class RefugeeController extends Controller
         /** @var User|null $user */
         $user = $request->user();
 
-        if (!$user) {
+        if (! $user) {
             abort(401, 'Sesi autentikasi telah berakhir.');
         }
 
@@ -51,7 +50,7 @@ class RefugeeController extends Controller
         $refugees = $this->refugeeService->listRefugees($user, $filters, $perPage);
         $statistics = $this->refugeeService->getSummaryStatistics(
             $user,
-            !empty($filters['shelter_id']) ? (int) $filters['shelter_id'] : null
+            ! empty($filters['shelter_id']) ? (int) $filters['shelter_id'] : null
         );
 
         return response()->json([
@@ -218,4 +217,3 @@ class RefugeeController extends Controller
             ->with('success', $message);
     }
 }
-

@@ -6,14 +6,15 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreItemRequest;
 use App\Http\Requests\UpdateItemRequest;
 use App\Models\Item;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 
 class ItemController extends Controller
 {
-    public function index(\Illuminate\Http\Request $request): View
+    public function index(Request $request): View
     {
-        \Illuminate\Support\Facades\Gate::authorize('viewAny', Item::class);
+        Gate::authorize('viewAny', Item::class);
 
         $items = Item::query()
             ->search($request->string('search')->toString())

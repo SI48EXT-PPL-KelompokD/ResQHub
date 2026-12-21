@@ -2,9 +2,9 @@
 
 namespace Database\Seeders;
 
+use Carbon\Carbon;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
-use Carbon\Carbon;
 
 class GoodsDonationSeeder extends Seeder
 {
@@ -56,7 +56,7 @@ class GoodsDonationSeeder extends Seeder
 
         DB::table('goods_donations')->upsert($donations, ['id'], [
             'code', 'donor_id', 'aid_need_id', 'quantity', 'delivery_method', 'est_arrival',
-            'status', 'cancel_reason', 'updated_at'
+            'status', 'cancel_reason', 'updated_at',
         ]);
     }
 }

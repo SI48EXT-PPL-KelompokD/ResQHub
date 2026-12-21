@@ -11,7 +11,6 @@ use App\Models\Shelter;
 use App\Models\Stock;
 use App\Models\StockMovement;
 use App\Models\User;
-use App\Services\StockService;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
@@ -23,13 +22,21 @@ class StockLogisticsTest extends TestCase
     use RefreshDatabase;
 
     protected User $admin;
+
     protected User $coordinator;
+
     protected User $otherCoordinator;
+
     protected User $warga;
+
     protected Shelter $shelter;
+
     protected Shelter $otherShelter;
+
     protected Item $riceItem;
+
     protected Item $waterItem;
+
     protected Item $blanketItem;
 
     protected function setUp(): void

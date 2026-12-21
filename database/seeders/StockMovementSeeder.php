@@ -2,9 +2,9 @@
 
 namespace Database\Seeders;
 
+use Carbon\Carbon;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
-use Carbon\Carbon;
 
 class StockMovementSeeder extends Seeder
 {
@@ -82,7 +82,7 @@ class StockMovementSeeder extends Seeder
 
         DB::table('stock_movements')->upsert($movements, ['id'], [
             'stock_id', 'type', 'quantity', 'reason', 'donation_receipt_id',
-            'distribution_id', 'created_by', 'updated_at'
+            'distribution_id', 'created_by', 'updated_at',
         ]);
     }
 }

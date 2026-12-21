@@ -2,9 +2,9 @@
 
 namespace Database\Seeders;
 
+use Carbon\Carbon;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
-use Carbon\Carbon;
 
 class EarlyWarningSeeder extends Seeder
 {
@@ -75,7 +75,7 @@ class EarlyWarningSeeder extends Seeder
         DB::table('early_warnings')->upsert($warnings, ['id'], [
             'disaster_event_id', 'issued_by', 'title', 'hazard_type', 'level', 'target_regencies',
             'center_lat', 'center_lng', 'radius_km', 'instruction', 'starts_at', 'ends_at', 'status',
-            'revoke_reason', 'updated_at'
+            'revoke_reason', 'updated_at',
         ]);
 
         $updates = [
@@ -92,7 +92,7 @@ class EarlyWarningSeeder extends Seeder
         ];
 
         DB::table('warning_updates')->upsert($updates, ['id'], [
-            'early_warning_id', 'old_level', 'new_level', 'note', 'updated_by', 'updated_at'
+            'early_warning_id', 'old_level', 'new_level', 'note', 'updated_by', 'updated_at',
         ]);
     }
 }

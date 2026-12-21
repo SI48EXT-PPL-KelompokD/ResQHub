@@ -52,15 +52,14 @@ class StockMovement extends Model
     public function getFormattedQuantityAttribute(): string
     {
         if ($this->type === 'masuk') {
-            return '+' . $this->quantity;
+            return '+'.$this->quantity;
         }
 
         if ($this->type === 'keluar') {
-            return '-' . abs($this->quantity);
+            return '-'.abs($this->quantity);
         }
 
         // penyesuaian: can be positive or negative
-        return ($this->quantity > 0 ? '+' : '') . $this->quantity;
+        return ($this->quantity > 0 ? '+' : '').$this->quantity;
     }
 }
-

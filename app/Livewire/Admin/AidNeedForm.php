@@ -17,14 +17,21 @@ use Livewire\Component;
 class AidNeedForm extends Component
 {
     public string|int $shelter_id = '';
+
     public string|int $item_id = '';
+
     public string|int $qty_needed = '';
+
     public string $priority = 'tinggi';
+
     public ?string $deadline = null;
+
     public ?string $notes = '';
 
     public ?Item $selectedItem = null;
+
     public ?Shelter $selectedShelter = null;
+
     public ?Stock $currentStock = null;
 
     public function mount(): void
@@ -119,6 +126,7 @@ class AidNeedForm extends Component
 
         if ($duplicate) {
             $this->addError('item_id', 'Barang tersebut masih memiliki kebutuhan terbuka di posko yang dipilih.');
+
             return null;
         }
 
@@ -157,4 +165,3 @@ class AidNeedForm extends Component
         ]);
     }
 }
-

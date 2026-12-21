@@ -44,11 +44,11 @@ class DonationReceiptService
         }
 
         if ($qtyGood < 0 || $qtyDamaged < 0) {
-            throw new InvalidArgumentException("Jumlah barang baik dan rusak tidak boleh bernilai negatif.");
+            throw new InvalidArgumentException('Jumlah barang baik dan rusak tidak boleh bernilai negatif.');
         }
 
         if (($qtyGood + $qtyDamaged) <= 0) {
-            throw new InvalidArgumentException("Total barang yang diterima harus lebih dari 0.");
+            throw new InvalidArgumentException('Total barang yang diterima harus lebih dari 0.');
         }
 
         return DB::transaction(function () use ($donation, $shelter, $qtyGood, $qtyDamaged, $receivedBy, $receivedAt) {
@@ -135,19 +135,19 @@ class DonationReceiptService
         }
 
         if ($receipt->isCancelled()) {
-            throw new InvalidArgumentException("Penerimaan yang sudah dibatalkan tidak dapat diubah.");
+            throw new InvalidArgumentException('Penerimaan yang sudah dibatalkan tidak dapat diubah.');
         }
 
         if ($receipt->goodsDonation && $receipt->goodsDonation->isDisalurkan()) {
-            throw new InvalidArgumentException("Penerimaan tidak dapat diubah karena barang donasi ini sudah disalurkan.");
+            throw new InvalidArgumentException('Penerimaan tidak dapat diubah karena barang donasi ini sudah disalurkan.');
         }
 
         if ($newQtyGood < 0 || $newQtyDamaged < 0) {
-            throw new InvalidArgumentException("Jumlah barang baik dan rusak tidak boleh bernilai negatif.");
+            throw new InvalidArgumentException('Jumlah barang baik dan rusak tidak boleh bernilai negatif.');
         }
 
         if (($newQtyGood + $newQtyDamaged) <= 0) {
-            throw new InvalidArgumentException("Total barang yang diterima harus lebih dari 0.");
+            throw new InvalidArgumentException('Total barang yang diterima harus lebih dari 0.');
         }
 
         $diffGood = $newQtyGood - $receipt->qty_good;
@@ -190,7 +190,7 @@ class DonationReceiptService
                         'stock_id' => $stock->id,
                         'type' => 'penyesuaian',
                         'quantity' => $diffGood,
-                        'reason' => "Koreksi penerimaan donasi {$receipt->goodsDonation->code}: baik {$receipt->qty_good}->{$newQtyGood}, rusak {$receipt->qty_damaged}->{$newQtyDamaged}" . ($reason ? " ({$reason})" : ""),
+                        'reason' => "Koreksi penerimaan donasi {$receipt->goodsDonation->code}: baik {$receipt->qty_good}->{$newQtyGood}, rusak {$receipt->qty_damaged}->{$newQtyDamaged}".($reason ? " ({$reason})" : ''),
                         'donation_receipt_id' => $receipt->id,
                         'distribution_id' => null,
                         'created_by' => $user->id,
@@ -231,15 +231,15 @@ class DonationReceiptService
         }
 
         if ($receipt->isCancelled()) {
-            throw new InvalidArgumentException("Penerimaan donasi ini sudah dibatalkan sebelumnya.");
+            throw new InvalidArgumentException('Penerimaan donasi ini sudah dibatalkan sebelumnya.');
         }
 
         if (trim($cancelReason) === '') {
-            throw new InvalidArgumentException("Alasan pembatalan wajib diisi.");
+            throw new InvalidArgumentException('Alasan pembatalan wajib diisi.');
         }
 
         if ($receipt->goodsDonation && $receipt->goodsDonation->isDisalurkan()) {
-            throw new InvalidArgumentException("Penerimaan tidak dapat dibatalkan karena barang donasi ini sudah disalurkan.");
+            throw new InvalidArgumentException('Penerimaan tidak dapat dibatalkan karena barang donasi ini sudah disalurkan.');
         }
 
         $itemId = $receipt->goodsDonation?->aidNeed?->item_id;

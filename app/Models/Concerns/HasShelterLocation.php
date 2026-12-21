@@ -87,9 +87,9 @@ trait HasShelterLocation
 
         $dist = (float) $this->attributes['distance'];
         if ($dist < 1.0) {
-            return round($dist * 1000) . ' m';
+            return round($dist * 1000).' m';
         }
 
-        return number_format($dist, 1, ',', '.') . ' km';
+        return number_format($dist, 1, ',', '.').' km';
     }
 }

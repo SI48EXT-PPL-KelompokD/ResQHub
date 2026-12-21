@@ -41,8 +41,7 @@ class DonationReceivedNotification extends Notification
             'qty_damaged' => $this->receipt->qty_damaged,
             'unit' => $unit,
             'received_at' => $this->receipt->received_at ? $this->receipt->received_at->format('Y-m-d H:i:s') : now()->toDateTimeString(),
-            'message' => "Donasi barang Anda ({$this->donation->code}: {$itemName}) telah tiba dan diterima di {$this->shelter->name} sejumlah {$this->receipt->qty_good} {$unit} kondisi baik" . ($this->receipt->qty_damaged > 0 ? " dan {$this->receipt->qty_damaged} {$unit} rusak." : "."),
+            'message' => "Donasi barang Anda ({$this->donation->code}: {$itemName}) telah tiba dan diterima di {$this->shelter->name} sejumlah {$this->receipt->qty_good} {$unit} kondisi baik".($this->receipt->qty_damaged > 0 ? " dan {$this->receipt->qty_damaged} {$unit} rusak." : '.'),
         ];
     }
 }
-

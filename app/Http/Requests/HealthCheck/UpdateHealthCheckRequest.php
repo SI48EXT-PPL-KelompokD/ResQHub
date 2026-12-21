@@ -36,4 +36,3 @@ class UpdateHealthCheckRequest extends FormRequest
         return StoreHealthCheckRequest::vitalMessages();
     }
 }
-

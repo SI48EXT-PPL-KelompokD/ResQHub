@@ -11,7 +11,7 @@ class StoreRefugeeRequest extends FormRequest
     {
         /** @var User|null $user */
         $user = $this->user();
-        if (!$user) {
+        if (! $user) {
             return false;
         }
 
@@ -61,4 +61,3 @@ class StoreRefugeeRequest extends FormRequest
         ];
     }
 }
-

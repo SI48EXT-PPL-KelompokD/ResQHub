@@ -12,12 +12,14 @@ use App\Models\User;
 use App\Models\VolunteerProfile;
 use App\Models\VolunteerTask;
 use App\Notifications\SosStatusUpdatedNotification;
+use App\Services\TaskOfferService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -352,7 +354,7 @@ class VolunteerTaskTest extends TestCase
         Livewire::test(TaskManager::class)
             ->call('openEdit', 2)
             ->assertSet('notificationType', 'error')
-            ->assertSet('notification', 'Tugas yang sudah selesai tidak dapat diubah.');
+            ->assertSet('notification', 'Tugas yang sudah dibatalkan atau selesai tidak dapat diubah.');
     }
 
     public function test_perubahan_tugas_mengirim_notifikasi_ke_relawan(): void
@@ -411,6 +413,155 @@ class VolunteerTaskTest extends TestCase
             'status' => 'ditawarkan',
         ]);
         $this->assertCount(1, $relawan->user->notifications);
+    }
+
+    public function test_menurunkan_kuota_membatalkan_penawaran_aktif_yang_melebihi_kuota(): void
+    {
+        $relawanPertama = $this->relawanBaru('Relawan Pertama', -6.99, 107.62, 1);
+        $relawanKedua = $this->relawanBaru('Relawan Kedua', -6.98, 107.61, 1);
+        $task = $this->tugasBaru(['quota' => 2]);
+        $pertama = $task->assignments()->create([
+            'volunteer_profile_id' => $relawanPertama->id,
+            'status' => 'ditawarkan',
+        ]);
+        $kedua = $task->assignments()->create([
+            'volunteer_profile_id' => $relawanKedua->id,
+            'status' => 'ditawarkan',
+        ]);
+
+        $this->actingAs($this->koordinator());
+
+        Livewire::test(TaskManager::class)
+            ->call('openEdit', $task->id)
+            ->set('quota', 1)
+            ->call('saveChanges')
+            ->assertHasNoErrors();
+
+        $this->assertDatabaseHas('task_assignments', ['id' => $pertama->id, 'status' => 'ditawarkan']);
+        $this->assertDatabaseHas('task_assignments', [
+            'id' => $kedua->id,
+            'status' => 'ditolak',
+            'reject_reason' => 'Kuota tugas dikurangi.',
+        ]);
+    }
+
+    public function test_kuota_tidak_dapat_diturunkan_di_bawah_jumlah_relawan_yang_menerima(): void
+    {
+        $relawan = $this->relawan();
+        $relawanKedua = $this->relawanBaru('Relawan Kedua', -6.98, 107.61, 1);
+        $task = $this->tugasBaru(['quota' => 2]);
+        $assignment = $task->assignments()->create([
+            'volunteer_profile_id' => $relawan->volunteerProfile->id,
+            'status' => 'diterima',
+        ]);
+        $assignmentKedua = $task->assignments()->create([
+            'volunteer_profile_id' => $relawanKedua->id,
+            'status' => 'diterima',
+        ]);
+
+        $this->actingAs($this->koordinator());
+
+        Livewire::test(TaskManager::class)
+            ->call('openEdit', $task->id)
+            ->set('quota', 1)
+            ->call('saveChanges')
+            ->assertHasErrors(['quota']);
+
+        $this->assertDatabaseHas('volunteer_tasks', ['id' => $task->id, 'quota' => 2]);
+        $this->assertDatabaseHas('task_assignments', ['id' => $assignment->id, 'status' => 'diterima']);
+        $this->assertDatabaseHas('task_assignments', ['id' => $assignmentKedua->id, 'status' => 'diterima']);
+    }
+
+    public function test_tugas_yang_dibatalkan_sejak_form_dibuka_tidak_dapat_diubah(): void
+    {
+        $task = $this->tugasBaru(['title' => 'Tugas sebelum batal']);
+        $this->actingAs($this->koordinator());
+
+        $component = Livewire::test(TaskManager::class)
+            ->call('openEdit', $task->id)
+            ->set('title', 'Judul yang tidak boleh tersimpan');
+
+        DB::table('volunteer_tasks')->where('id', $task->id)->update([
+            'status' => 'dibatalkan',
+            'cancel_reason' => 'Kebutuhan sudah tertangani',
+        ]);
+
+        $component
+            ->call('saveChanges')
+            ->assertSet('notificationType', 'error')
+            ->assertSet('notification', 'Tugas yang sudah dibatalkan atau selesai tidak dapat diubah.');
+
+        $this->assertDatabaseHas('volunteer_tasks', [
+            'id' => $task->id,
+            'title' => 'Tugas sebelum batal',
+            'status' => 'dibatalkan',
+        ]);
+    }
+
+    public function test_service_menolak_perubahan_tugas_setelah_status_berubah(): void
+    {
+        $task = $this->tugasBaru();
+
+        DB::table('volunteer_tasks')->where('id', $task->id)->update([
+            'status' => 'dibatalkan',
+            'cancel_reason' => 'Kebutuhan sudah tertangani',
+        ]);
+
+        try {
+            app(TaskOfferService::class)->updateWithOffers($task, [
+                'quota' => 2,
+                'skill_id' => 1,
+            ], [], 1);
+            $this->fail('Service seharusnya menolak perubahan tugas yang sudah dibatalkan.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('task', $exception->errors());
+        }
+
+        $this->assertDatabaseHas('volunteer_tasks', ['id' => $task->id, 'status' => 'dibatalkan']);
+    }
+
+    public function test_ganti_keahlian_membatalkan_penawaran_relawan_yang_tidak_cocok(): void
+    {
+        $relawan = $this->relawanBaru('Relawan Keahlian Lama', -6.99, 107.62, 1);
+        $task = $this->tugasBaru(['skill_id' => 1]);
+        $assignment = $task->assignments()->create([
+            'volunteer_profile_id' => $relawan->id,
+            'status' => 'ditawarkan',
+        ]);
+        $this->actingAs($this->koordinator());
+
+        Livewire::test(TaskManager::class)
+            ->call('openEdit', $task->id)
+            ->set('skillId', 3)
+            ->call('saveChanges')
+            ->assertHasNoErrors();
+
+        $this->assertDatabaseHas('volunteer_tasks', ['id' => $task->id, 'skill_id' => 3]);
+        $this->assertDatabaseHas('task_assignments', [
+            'id' => $assignment->id,
+            'status' => 'ditolak',
+            'reject_reason' => 'Keahlian tugas berubah.',
+        ]);
+    }
+
+    public function test_keahlian_tugas_tidak_dapat_diubah_setelah_relawan_menerima(): void
+    {
+        $relawan = $this->relawan();
+        $task = $this->tugasBaru(['skill_id' => 1]);
+        $assignment = $task->assignments()->create([
+            'volunteer_profile_id' => $relawan->volunteerProfile->id,
+            'status' => 'diterima',
+        ]);
+        $this->actingAs($this->koordinator());
+
+        Livewire::test(TaskManager::class)
+            ->call('openEdit', $task->id)
+            ->set('skillId', 3)
+            ->call('saveChanges')
+            ->assertHasErrors(['skillId']);
+
+        $this->assertDatabaseHas('volunteer_tasks', ['id' => $task->id, 'skill_id' => 1]);
+        $this->assertDatabaseHas('task_assignments', ['id' => $assignment->id, 'status' => 'diterima']);
     }
 
     public function test_ganti_keahlian_membatalkan_pilihan_relawan_lama(): void
@@ -761,6 +912,30 @@ class VolunteerTaskTest extends TestCase
         $this->assertDatabaseHas('volunteer_tasks', ['id' => $task->id, 'status' => 'berjalan']);
     }
 
+    public function test_penawaran_tambahan_ditolak_jika_kuota_sudah_terpenuhi(): void
+    {
+        $relawanPertama = $this->relawanBaru('Relawan Pertama', -6.99, 107.62, 1);
+        $relawanKedua = $this->relawanBaru('Relawan Kedua', -6.98, 107.61, 1);
+        $task = $this->tugasBaru(['quota' => 1, 'status' => 'berjalan']);
+        $accepted = $task->assignments()->create([
+            'volunteer_profile_id' => $relawanPertama->id,
+            'status' => 'diterima',
+        ]);
+        $offered = $task->assignments()->create([
+            'volunteer_profile_id' => $relawanKedua->id,
+            'status' => 'ditawarkan',
+        ]);
+
+        $this->actingAs($relawanKedua->user);
+
+        Livewire::test(TaskManager::class)
+            ->call('acceptOffer', $offered->id)
+            ->assertSet('notificationType', 'error');
+
+        $this->assertDatabaseHas('task_assignments', ['id' => $accepted->id, 'status' => 'diterima']);
+        $this->assertDatabaseHas('task_assignments', ['id' => $offered->id, 'status' => 'ditolak']);
+    }
+
     public function test_detail_tugas_menampilkan_status_penawaran_setiap_relawan(): void
     {
         $this->actingAs($this->koordinator());
@@ -874,7 +1049,7 @@ class VolunteerTaskTest extends TestCase
         $this->assertSame($report->photoPaths()[0], $report->photo_path);
 
         foreach ($report->photoPaths() as $photoPath) {
-            Storage::disk('public')->assertExists($photoPath);
+            $this->assertTrue(Storage::disk('public')->exists($photoPath));
         }
 
         $this->assertSame($before + 1, $koordinator->notifications()->count());
@@ -950,11 +1125,11 @@ class VolunteerTaskTest extends TestCase
         $this->assertSame('Catatan sudah diperbarui', $report->note);
         $this->assertCount(2, $report->photoPaths());
         $this->assertNotContains('tasks/foto-lama-1.jpg', $report->photoPaths());
-        Storage::disk('public')->assertMissing('tasks/foto-lama-1.jpg');
-        Storage::disk('public')->assertExists('tasks/foto-lama-2.jpg');
+        $this->assertFalse(Storage::disk('public')->exists('tasks/foto-lama-1.jpg'));
+        $this->assertTrue(Storage::disk('public')->exists('tasks/foto-lama-2.jpg'));
 
         foreach ($report->photoPaths() as $photoPath) {
-            Storage::disk('public')->assertExists($photoPath);
+            $this->assertTrue(Storage::disk('public')->exists($photoPath));
         }
 
         Livewire::test(TaskManager::class)
@@ -967,7 +1142,7 @@ class VolunteerTaskTest extends TestCase
         $this->assertDatabaseMissing('task_reports', ['id' => $report->id]);
 
         foreach ($report->photoPaths() as $photoPath) {
-            Storage::disk('public')->assertMissing($photoPath);
+            $this->assertFalse(Storage::disk('public')->exists($photoPath));
         }
     }
 

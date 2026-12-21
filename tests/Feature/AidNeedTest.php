@@ -305,7 +305,7 @@ class AidNeedTest extends TestCase
     }
 
     /**
-     * @param array<string, mixed> $overrides
+     * @param  array<string, mixed>  $overrides
      */
     private function need(User $coordinator, string $itemName, array $overrides = []): AidNeed
     {

@@ -27,14 +27,23 @@ class DonationReceiptTest extends TestCase
     use RefreshDatabase;
 
     protected User $admin;
+
     protected User $coordinator;
+
     protected User $otherCoordinator;
+
     protected User $donor;
+
     protected User $warga;
+
     protected Shelter $shelter;
+
     protected Shelter $otherShelter;
+
     protected Item $item;
+
     protected AidNeed $aidNeed;
+
     protected GoodsDonation $goodsDonation;
 
     protected function setUp(): void

@@ -2,9 +2,9 @@
 
 namespace Database\Seeders;
 
+use Carbon\Carbon;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
-use Carbon\Carbon;
 
 class HealthCheckSeeder extends Seeder
 {
@@ -65,7 +65,7 @@ class HealthCheckSeeder extends Seeder
 
         DB::table('health_checks')->upsert($checks, ['id'], [
             'refugee_id', 'nakes_id', 'complaint', 'temperature', 'blood_pressure',
-            'pulse', 'triage', 'action', 'checked_at', 'delete_reason', 'deleted_at', 'updated_at'
+            'pulse', 'triage', 'action', 'checked_at', 'delete_reason', 'deleted_at', 'updated_at',
         ]);
 
         $referrals = [
@@ -87,7 +87,7 @@ class HealthCheckSeeder extends Seeder
 
         DB::table('medical_referrals')->upsert($referrals, ['id'], [
             'health_check_id', 'facility_name', 'reason', 'patient_condition', 'transport_needed',
-            'status', 'outcome', 'cancel_reason', 'created_by', 'updated_at'
+            'status', 'outcome', 'cancel_reason', 'created_by', 'updated_at',
         ]);
     }
 }

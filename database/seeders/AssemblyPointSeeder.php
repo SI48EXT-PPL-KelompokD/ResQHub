@@ -2,9 +2,9 @@
 
 namespace Database\Seeders;
 
+use Carbon\Carbon;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
-use Carbon\Carbon;
 
 class AssemblyPointSeeder extends Seeder
 {
@@ -73,7 +73,7 @@ class AssemblyPointSeeder extends Seeder
 
         DB::table('assembly_points')->upsert($points, ['id'], [
             'disaster_event_id', 'shelter_id', 'name', 'place_type', 'lat', 'lng',
-            'capacity', 'status', 'access_note', 'updated_at'
+            'capacity', 'status', 'access_note', 'updated_at',
         ]);
     }
 }

@@ -275,4 +275,3 @@ class MedicalReferral extends Model
         return $query->whereIn('status', self::ACTIVE_STATUSES);
     }
 }
-

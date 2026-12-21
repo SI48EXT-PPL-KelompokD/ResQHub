@@ -8,7 +8,6 @@ use App\Models\AidNeed;
 use App\Models\AidPackage;
 use App\Models\AidPackageItem;
 use App\Models\DisasterEvent;
-use App\Models\Distribution;
 use App\Models\DonationReceipt;
 use App\Models\GoodsDonation;
 use App\Models\Item;
@@ -29,16 +28,27 @@ class DistributionManagementTest extends TestCase
     use RefreshDatabase;
 
     protected User $admin;
+
     protected User $coordinator;
+
     protected User $otherCoordinator;
+
     protected User $donor;
+
     protected User $warga;
+
     protected Shelter $shelter;
+
     protected Shelter $otherShelter;
+
     protected Item $riceItem;
+
     protected Item $waterItem;
+
     protected Refugee $refugeeA;
+
     protected Refugee $refugeeB;
+
     protected Refugee $otherRefugee;
 
     protected function setUp(): void

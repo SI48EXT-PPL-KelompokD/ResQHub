@@ -3,6 +3,7 @@
 namespace App\Livewire\Admin;
 
 use App\Models\DisasterEvent;
+use App\Models\Refugee;
 use App\Models\Shelter;
 use App\Services\ShelterService;
 use Illuminate\Support\Facades\Storage;
@@ -476,7 +477,7 @@ class ShelterManagement extends Component
         $occupancyVal = (int) $this->newOccupancy;
 
         // Okupansi tidak boleh lebih rendah dari jumlah jiwa pengungsi yang masih aktif di posko ini.
-        $activeMembers = (int) \App\Models\Refugee::query()
+        $activeMembers = (int) Refugee::query()
             ->where('shelter_id', $shelter->id)
             ->whereIn('status', ['di_posko', 'pindah'])
             ->sum('members');
@@ -630,6 +631,7 @@ class ShelterManagement extends Component
         }
 
         $user = auth()->user();
+
         // detailShelterId dapat dimanipulasi dari browser, jadi kepemilikan wajib diperiksa ulang
         return Shelter::with(['disasterEvent', 'coordinator', 'facilities'])
             ->managedBy($user)

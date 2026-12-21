@@ -71,4 +71,3 @@ class RefugeeMovement extends Model
         };
     }
 }
-

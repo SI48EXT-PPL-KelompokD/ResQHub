@@ -47,4 +47,3 @@ class ActivityLog extends Model
         ]);
     }
 }
-
