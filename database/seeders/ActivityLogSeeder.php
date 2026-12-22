@@ -2,9 +2,9 @@
 
 namespace Database\Seeders;
 
+use Carbon\Carbon;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
-use Carbon\Carbon;
 
 class ActivityLogSeeder extends Seeder
 {
@@ -73,7 +73,7 @@ class ActivityLogSeeder extends Seeder
         ];
 
         DB::table('activity_logs')->upsert($logs, ['id'], [
-            'user_id', 'subject_type', 'subject_id', 'action', 'changes', 'updated_at'
+            'user_id', 'subject_type', 'subject_id', 'action', 'changes', 'updated_at',
         ]);
     }
 }

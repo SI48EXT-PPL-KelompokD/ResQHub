@@ -12,17 +12,17 @@ class DeleteRefugeeRequest extends FormRequest
     {
         /** @var User|null $user */
         $user = $this->user();
-        if (!$user) {
+        if (! $user) {
             return false;
         }
 
         /** @var Refugee|int|string|null $refugee */
         $refugee = $this->route('refugee');
-        if (!$refugee instanceof Refugee) {
+        if (! $refugee instanceof Refugee) {
             $refugee = Refugee::find($refugee);
         }
 
-        if (!$refugee) {
+        if (! $refugee) {
             return false;
         }
 
@@ -50,4 +50,3 @@ class DeleteRefugeeRequest extends FormRequest
         ];
     }
 }
-

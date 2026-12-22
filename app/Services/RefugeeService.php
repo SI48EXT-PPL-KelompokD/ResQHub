@@ -27,7 +27,7 @@ class RefugeeService
             return $user->managedShelters()->orderBy('id')->get();
         }
 
-        return new Collection();
+        return new Collection;
     }
 
     /**
@@ -45,7 +45,7 @@ class RefugeeService
     /**
      * AC 2: Ambil daftar pengungsi per posko dengan pencarian dan filter status.
      *
-     * @param array{shelter_id?: int|string|null, search?: string|null, status?: string|null} $filters
+     * @param  array{shelter_id?: int|string|null, search?: string|null, status?: string|null}  $filters
      */
     public function listRefugees(User $user, array $filters = [], int $perPage = 10): LengthAwarePaginator
     {
@@ -56,10 +56,10 @@ class RefugeeService
             ->with(['shelter'])
             ->withCount(['movements', 'healthChecks', 'distributions']);
 
-        $shelterId = !empty($filters['shelter_id']) ? (int) $filters['shelter_id'] : null;
+        $shelterId = ! empty($filters['shelter_id']) ? (int) $filters['shelter_id'] : null;
 
         if ($shelterId !== null) {
-            if ($user->isKoordinator() && !$user->canManageShelter($shelterId)) {
+            if ($user->isKoordinator() && ! $user->canManageShelter($shelterId)) {
                 abort(403, 'Akses Ditolak: Anda hanya dapat mengakses data pengungsi pada posko kelolaan Anda.');
             }
 
@@ -108,7 +108,7 @@ class RefugeeService
                     || in_array((int) $m->to_shelter_id, $managedIds, true);
             });
 
-            if (!$inManagedShelter && !$hasMovementInManagedShelter) {
+            if (! $inManagedShelter && ! $hasMovementInManagedShelter) {
                 abort(403, 'Akses Ditolak: Pengungsi ini tidak berada di posko kelolaan Anda.');
             }
         }
@@ -141,7 +141,7 @@ class RefugeeService
         }
 
         // 2. Cek peringatan bila NIK masih aktif di posko lain / posko aktif
-        $cleanNik = !empty($nik) ? trim($nik) : null;
+        $cleanNik = ! empty($nik) ? trim($nik) : null;
         if ($cleanNik !== null) {
             $activeDuplicate = Refugee::with('shelter')
                 ->where('nik', $cleanNik)
@@ -165,7 +165,7 @@ class RefugeeService
      * AC 1: Tambah (Check-In) pengungsi baru per kepala keluarga.
      * Okupansi posko bertambah otomatis & riwayat masuk tercatat.
      *
-     * @param array<string, mixed> $data
+     * @param  array<string, mixed>  $data
      * @return array{refugee: Refugee, warnings: list<array{type: string, message: string}>}
      */
     public function checkIn(User $user, array $data): array
@@ -184,7 +184,7 @@ class RefugeeService
         $elderly = (int) ($data['elderly'] ?? 0);
         $pregnant = (int) ($data['pregnant'] ?? 0);
         $disabled = (int) ($data['disabled'] ?? 0);
-        $nik = !empty($data['nik']) ? trim((string) $data['nik']) : null;
+        $nik = ! empty($data['nik']) ? trim((string) $data['nik']) : null;
 
         $this->validateVulnerableCounts($members, $infants, $elderly, $pregnant, $disabled);
 
@@ -248,7 +248,7 @@ class RefugeeService
      * AC 3 (Bagian 1): Perbarui data keluarga pengungsi.
      * Bila jumlah anggota keluarga berubah saat masih di posko, okupansi posko disesuaikan otomatis.
      *
-     * @param array<string, mixed> $data
+     * @param  array<string, mixed>  $data
      * @return array{refugee: Refugee, warnings: list<array{type: string, message: string}>}
      */
     public function updateFamilyData(User $user, Refugee $refugee, array $data): array
@@ -261,7 +261,7 @@ class RefugeeService
         $elderly = (int) ($data['elderly'] ?? 0);
         $pregnant = (int) ($data['pregnant'] ?? 0);
         $disabled = (int) ($data['disabled'] ?? 0);
-        $nik = !empty($data['nik']) ? trim((string) $data['nik']) : null;
+        $nik = ! empty($data['nik']) ? trim((string) $data['nik']) : null;
 
         $this->validateVulnerableCounts($newMembers, $infants, $elderly, $pregnant, $disabled);
 
@@ -400,7 +400,7 @@ class RefugeeService
 
             $members = (int) $refugee->members;
 
-            if (!$lockedToShelter->hasCapacityFor($members)) {
+            if (! $lockedToShelter->hasCapacityFor($members)) {
                 $available = $lockedToShelter->availableCapacity();
                 throw ValidationException::withMessages([
                     'to_shelter_id' => [
@@ -456,7 +456,7 @@ class RefugeeService
             ]);
         }
 
-        if (!$refugee->canBeDeleted()) {
+        if (! $refugee->canBeDeleted()) {
             $reasons = implode(' dan ', $refugee->deletionBlockReasons());
             throw ValidationException::withMessages([
                 'delete' => [
@@ -634,14 +634,14 @@ class RefugeeService
 
     protected function ensureCanViewModule(User $user): void
     {
-        if (!$user->canAccessModule('modul_c')) {
+        if (! $user->canAccessModule('modul_c')) {
             abort(403, 'Akses Ditolak: Anda tidak memiliki hak akses ke Modul Pengungsi & Kesehatan.');
         }
     }
 
     protected function ensureCanManageShelter(User $user, Shelter $shelter): void
     {
-        if (!$user->canManageShelter($shelter)) {
+        if (! $user->canManageShelter($shelter)) {
             abort(403, 'Akses Ditolak: Hanya Koordinator Posko terkait yang dapat mengelola data pengungsi di posko ini.');
         }
     }

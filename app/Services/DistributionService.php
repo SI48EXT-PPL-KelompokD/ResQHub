@@ -281,7 +281,7 @@ class DistributionService
             ]);
 
             $recipientLabel = $refugee
-                ? "Keluarga {$refugee->head_name}" . ($recipientNote ? " ({$recipientNote})" : '')
+                ? "Keluarga {$refugee->head_name}".($recipientNote ? " ({$recipientNote})" : '')
                 : $recipientNote;
 
             $packageName = $aidPackageId ? AidPackage::find($aidPackageId)?->name : null;
@@ -456,7 +456,7 @@ class DistributionService
                     'stock_id' => $stock->id,
                     'type' => 'penyesuaian',
                     'quantity' => $stockDelta,
-                    'reason' => "Koreksi penyaluran #{$distribution->id}: jumlah {$oldQuantity}->{$newQuantity}" . ($editReason !== '' ? " ({$editReason})" : ''),
+                    'reason' => "Koreksi penyaluran #{$distribution->id}: jumlah {$oldQuantity}->{$newQuantity}".($editReason !== '' ? " ({$editReason})" : ''),
                     'donation_receipt_id' => null,
                     'distribution_id' => $distribution->id,
                     'created_by' => $actor->id,

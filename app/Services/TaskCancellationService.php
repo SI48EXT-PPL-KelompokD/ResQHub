@@ -15,7 +15,7 @@ class TaskCancellationService
     public function cancel(VolunteerTask $task, string $reason): void
     {
         DB::transaction(function () use ($task, $reason) {
-            $fresh = VolunteerTask::whereKey($task->id)->first();
+            $fresh = VolunteerTask::query()->lockForUpdate()->whereKey($task->id)->first();
 
             if (! $fresh || $fresh->status !== 'terbuka') {
                 return;
@@ -27,6 +27,7 @@ class TaskCancellationService
             ]);
 
             $assignments = $fresh->assignments()
+                ->lockForUpdate()
                 ->with('volunteerProfile.user')
                 ->get();
 

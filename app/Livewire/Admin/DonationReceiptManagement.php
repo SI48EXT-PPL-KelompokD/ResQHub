@@ -27,41 +27,62 @@ class DonationReceiptManagement extends Component
 
     // Filter & Search
     public string $search = '';
+
     public string $shelterFilter = '';
+
     public string $itemFilter = '';
+
     public string $statusFilter = 'all'; // 'all', 'diterima', 'dibatalkan', 'disalurkan'
+
     public string $startDate = '';
+
     public string $endDate = '';
 
     // Modals
     public bool $showCreateModal = false;
+
     public bool $showDetailModal = false;
+
     public bool $showEditModal = false;
+
     public bool $showCancelModal = false;
 
     // Form: Catat Penerimaan Donasi (Tambah)
     public string $donationSearch = '';
+
     public ?int $selectedDonationId = null;
+
     public ?GoodsDonation $selectedDonation = null;
+
     public string|int $receiptShelterId = '';
+
     public string|int $qtyGood = '';
+
     public string|int $qtyDamaged = 0;
+
     public string $receivedAt = '';
 
     // Form: Detail Penerimaan (Lihat)
     public ?int $detailReceiptId = null;
+
     public ?DonationReceipt $detailReceipt = null;
 
     // Form: Koreksi Penerimaan (Ubah)
     public ?int $editReceiptId = null;
+
     public ?DonationReceipt $editReceipt = null;
+
     public string|int $editQtyGood = '';
+
     public string|int $editQtyDamaged = '';
+
     public string $editReason = '';
 
     // Form: Pembatalan Penerimaan (Hapus)
     public ?int $cancelReceiptId = null;
+
     public ?DonationReceipt $cancelReceipt = null;
+
     public string $cancelReason = '';
 
     // Flash Notification
@@ -226,7 +247,7 @@ class DonationReceiptManagement extends Component
         } catch (AuthorizationException $e) {
             abort(403, $e->getMessage());
         } catch (\Exception $e) {
-            $this->notify('error', 'Gagal mencatat penerimaan: ' . $e->getMessage());
+            $this->notify('error', 'Gagal mencatat penerimaan: '.$e->getMessage());
         }
     }
 
@@ -277,6 +298,7 @@ class DonationReceiptManagement extends Component
 
         if (! $this->editReceipt->canBeModifiedOrCancelled()) {
             $this->notify('error', 'Penerimaan ini tidak dapat diubah karena barang sudah disalurkan atau penerimaan telah dibatalkan.');
+
             return;
         }
 
@@ -343,7 +365,7 @@ class DonationReceiptManagement extends Component
         } catch (AuthorizationException $e) {
             abort(403, $e->getMessage());
         } catch (\Exception $e) {
-            $this->notify('error', 'Gagal mengubah penerimaan: ' . $e->getMessage());
+            $this->notify('error', 'Gagal mengubah penerimaan: '.$e->getMessage());
         }
     }
 
@@ -363,6 +385,7 @@ class DonationReceiptManagement extends Component
 
         if (! $this->cancelReceipt->canBeModifiedOrCancelled()) {
             $this->notify('error', 'Penerimaan ini tidak dapat dibatalkan karena barang sudah disalurkan atau telah dibatalkan.');
+
             return;
         }
 
@@ -411,7 +434,7 @@ class DonationReceiptManagement extends Component
         } catch (AuthorizationException $e) {
             abort(403, $e->getMessage());
         } catch (\Exception $e) {
-            $this->notify('error', 'Gagal membatalkan penerimaan: ' . $e->getMessage());
+            $this->notify('error', 'Gagal membatalkan penerimaan: '.$e->getMessage());
         }
     }
 
@@ -485,7 +508,7 @@ class DonationReceiptManagement extends Component
 
         // Pencarian Teks
         if (trim($this->search) !== '') {
-            $term = '%' . trim($this->search) . '%';
+            $term = '%'.trim($this->search).'%';
             $query->where(function ($q) use ($term) {
                 $q->whereHas('goodsDonation', function ($sub) use ($term) {
                     $sub->where('code', 'like', $term)
@@ -530,7 +553,7 @@ class DonationReceiptManagement extends Component
         }
 
         if (trim($this->donationSearch) !== '') {
-            $dTerm = '%' . trim($this->donationSearch) . '%';
+            $dTerm = '%'.trim($this->donationSearch).'%';
             $availableDonationsQuery->where(function ($q) use ($dTerm) {
                 $q->where('code', 'like', $dTerm)
                     ->orWhereHas('donor', fn ($d) => $d->where('name', 'like', $dTerm))

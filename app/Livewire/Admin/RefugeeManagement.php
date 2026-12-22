@@ -24,43 +24,65 @@ class RefugeeManagement extends Component
 
     // Filters
     public string $shelterFilter = '';
+
     public string $search = '';
+
     public string $statusFilter = '';
+
     public string $sortFilter = 'latest';
 
     // Panel & Modals state
     public string $panelMode = 'create'; // 'create' | 'edit' | 'detail'
+
     public bool $showCreateModal = false;
+
     public bool $showDetailModal = false;
+
     public bool $showEditModal = false;
+
     public bool $showTransferModal = false;
+
     public bool $showCheckoutModal = false;
+
     public bool $showDeleteModal = false;
 
     // Form fields
     public ?int $refugeeId = null;
+
     public string|int $shelter_id = '';
+
     public string $head_name = '';
+
     public string $nik = '';
+
     public int $members = 1;
+
     public int $infants = 0;
+
     public int $elderly = 0;
+
     public int $pregnant = 0;
+
     public int $disabled = 0;
+
     public string $statusAction = 'tetap'; // 'tetap' | 'pindah' | 'pulang'
+
     public string|int $to_shelter_id = '';
+
     public string $delete_reason = 'Data ganda / salah input';
 
     // Detail & Warnings
     public ?Refugee $selectedRefugee = null;
+
     public array $formWarnings = [];
+
     public ?array $notification = null;
 
     public function mount(RefugeeService $refugeeService): void
     {
         $user = $this->currentUser();
 
-        if (!$user->canAccessModule('modul_c')) {
+        if (! $user->canAccessModule('modul_c')) {
             abort(403, 'Akses Ditolak: Anda tidak memiliki izin mengakses Modul Pengungsi & Kesehatan.');
         }
 
@@ -119,7 +141,7 @@ class RefugeeManagement extends Component
         }
 
         $shelter = Shelter::find((int) $this->shelter_id);
-        if (!$shelter) {
+        if (! $shelter) {
             return;
         }
 
@@ -391,7 +413,7 @@ class RefugeeManagement extends Component
     }
 
     /**
-     * @param list<string> $warnings
+     * @param  list<string>  $warnings
      */
     protected function notify(string $message, string $type = 'success', array $warnings = []): void
     {
@@ -415,7 +437,7 @@ class RefugeeManagement extends Component
         /** @var User|null $user */
         $user = Auth::user();
 
-        if (!$user) {
+        if (! $user) {
             abort(401, 'Sesi autentikasi telah berakhir.');
         }
 

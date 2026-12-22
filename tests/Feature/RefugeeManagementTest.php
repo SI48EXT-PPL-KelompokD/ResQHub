@@ -332,7 +332,7 @@ class RefugeeManagementTest extends TestCase
             ->assertDontSee('Rahmat Hidayat')
             ->set('statusFilter', 'pindah')
             ->assertSee('Rahmat Hidayat')
-            ->assertSee('Pindah ke ' . $shelter2->name)
+            ->assertSee('Pindah ke '.$shelter2->name)
             ->set('shelterFilter', (string) $shelter2->id)
             ->set('statusFilter', 'di_posko')
             ->assertSee('Rahmat Hidayat');
@@ -363,4 +363,3 @@ class RefugeeManagementTest extends TestCase
         $this->assertEquals('di_posko', $refugee3->effectiveStatusForShelter(1));
     }
 }
-

@@ -41,4 +41,3 @@ class DeleteHealthCheckRequest extends FormRequest
         ];
     }
 }
-

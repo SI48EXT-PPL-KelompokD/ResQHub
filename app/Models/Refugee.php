@@ -119,7 +119,7 @@ class Refugee extends Model
             return str_repeat('*', $length);
         }
 
-        return substr($clean, 0, 4) . str_repeat('*', $length - 8) . substr($clean, -4);
+        return substr($clean, 0, 4).str_repeat('*', $length - 8).substr($clean, -4);
     }
 
     public function getMaskedNikAttribute(): string
@@ -198,7 +198,7 @@ class Refugee extends Model
      */
     public function canBeDeleted(): bool
     {
-        return !$this->hasHealthChecks() && !$this->hasDistributions();
+        return ! $this->hasHealthChecks() && ! $this->hasDistributions();
     }
 
     /**
@@ -240,7 +240,7 @@ class Refugee extends Model
     /**
      * Scope filter pengungsi berdasarkan sejumlah posko kelolaan.
      *
-     * @param list<int> $shelterIds
+     * @param  list<int>  $shelterIds
      */
     public function scopeForShelters(Builder $query, array $shelterIds): Builder
     {
@@ -265,8 +265,8 @@ class Refugee extends Model
         $term = trim($search);
 
         return $query->where(function (Builder $q) use ($term) {
-            $q->where('head_name', 'like', '%' . $term . '%')
-                ->orWhere('nik', 'like', '%' . $term . '%');
+            $q->where('head_name', 'like', '%'.$term.'%')
+                ->orWhere('nik', 'like', '%'.$term.'%');
         });
     }
 
@@ -302,4 +302,3 @@ class Refugee extends Model
         };
     }
 }
-

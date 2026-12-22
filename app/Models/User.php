@@ -150,7 +150,7 @@ class User extends Authenticatable
             return true;
         }
 
-        if (!$this->isKoordinator()) {
+        if (! $this->isKoordinator()) {
             return false;
         }
 
@@ -180,8 +180,8 @@ class User extends Authenticatable
             'modul_e' => in_array($this->role, ['donatur']),
             'modul_f' => in_array($this->role, ['koordinator']),
             'modul_g' => in_array($this->role, ['koordinator', 'relawan', 'nakes']),
-            'users'   => false,
-            default   => false,
+            'users' => false,
+            default => false,
         };
     }
 }

@@ -77,7 +77,7 @@ class TaskOfferService
      *
      * @param  list<int|string>  $profileIds
      */
-    public function offerSelected(VolunteerTask $task, array $profileIds, int $skillId): int
+    private function offerSelected(VolunteerTask $task, array $profileIds, int $skillId): int
     {
         if ($profileIds === [] || ! in_array($task->status, ['terbuka', 'berjalan'], true)) {
             return 0;
@@ -125,6 +125,165 @@ class TaskOfferService
         }
 
         return $sent;
+    }
+
+    /**
+     * Perbarui tugas dan sinkronkan penawaran aktif dengan kuota baru.
+     *
+     * @param  array<string, mixed>  $attributes
+     * @param  list<int|string>  $profileIds
+     */
+    public function updateWithOffers(
+        VolunteerTask $task,
+        array $attributes,
+        array $profileIds,
+        int $skillId,
+    ): int {
+        return DB::transaction(function () use ($task, $attributes, $profileIds, $skillId): int {
+            $lockedTask = VolunteerTask::query()->lockForUpdate()->findOrFail($task->id);
+
+            if (! in_array($lockedTask->status, ['terbuka', 'berjalan'], true)) {
+                throw ValidationException::withMessages([
+                    'task' => 'Tugas sudah berubah dan tidak dapat diubah. Muat ulang daftar tugas.',
+                ]);
+            }
+
+            $assignments = $lockedTask->assignments()->lockForUpdate()->get();
+            $committed = $lockedTask->assignments()
+                ->whereIn('status', ['diterima', 'selesai'])
+                ->count();
+            $quota = (int) $attributes['quota'];
+
+            if ((int) $lockedTask->skill_id !== (int) $attributes['skill_id'] && $committed > 0) {
+                throw ValidationException::withMessages([
+                    'skillId' => 'Keahlian tugas tidak dapat diubah setelah relawan menerima tugas.',
+                ]);
+            }
+
+            if ($quota < $committed) {
+                throw ValidationException::withMessages([
+                    'quota' => "Kuota tidak boleh kurang dari {$committed} relawan yang sudah menerima tugas.",
+                ]);
+            }
+
+            $offeredAssignments = $assignments->where('status', 'ditawarkan');
+            $eligibleProfileIds = VolunteerProfile::query()
+                ->whereIn('id', $offeredAssignments->pluck('volunteer_profile_id'))
+                ->whereHas('skills', fn ($query) => $query->where('skills.id', $attributes['skill_id']))
+                ->pluck('id')
+                ->all();
+
+            foreach ($offeredAssignments->whereNotIn('volunteer_profile_id', $eligibleProfileIds) as $assignment) {
+                $assignment->update([
+                    'status' => 'ditolak',
+                    'reject_reason' => 'Keahlian tugas berubah.',
+                ]);
+            }
+
+            $lockedTask->update($attributes);
+
+            $availableOffers = $quota - $committed;
+            $offeredAssignments = $offeredAssignments
+                ->whereIn('volunteer_profile_id', $eligibleProfileIds)
+                ->sortBy('id')
+                ->values();
+
+            foreach ($offeredAssignments->slice($availableOffers) as $assignment) {
+                $assignment->update([
+                    'status' => 'ditolak',
+                    'reject_reason' => 'Kuota tugas dikurangi.',
+                ]);
+            }
+
+            return $this->offerSelected($lockedTask, $profileIds, $skillId);
+        });
+    }
+
+    /**
+     * Terima penawaran di dalam lock tugas agar penerimaan bersamaan tidak
+     * melampaui kuota.
+     */
+    public function accept(TaskAssignment $assignment, int $profileId): string
+    {
+        return DB::transaction(function () use ($assignment, $profileId): string {
+            $task = VolunteerTask::query()
+                ->lockForUpdate()
+                ->find($assignment->volunteer_task_id);
+            $lockedAssignment = TaskAssignment::query()
+                ->lockForUpdate()
+                ->whereKey($assignment->id)
+                ->where('volunteer_profile_id', $profileId)
+                ->first();
+
+            if (! $task || ! $lockedAssignment || $lockedAssignment->status !== 'ditawarkan') {
+                return 'unavailable';
+            }
+
+            if (! in_array($task->status, ['terbuka', 'berjalan'], true)) {
+                $lockedAssignment->update([
+                    'status' => 'ditolak',
+                    'reject_reason' => 'Tugas sudah tidak aktif.',
+                ]);
+
+                return 'inactive';
+            }
+
+            $accepted = $task->assignments()
+                ->whereIn('status', ['diterima', 'selesai'])
+                ->count();
+
+            if ($accepted >= $task->quota) {
+                $lockedAssignment->update([
+                    'status' => 'ditolak',
+                    'reject_reason' => 'Kuota tugas sudah terpenuhi.',
+                ]);
+
+                return 'full';
+            }
+
+            $lockedAssignment->update(['status' => 'diterima']);
+
+            if ($accepted + 1 >= $task->quota) {
+                $task->update(['status' => 'berjalan']);
+            }
+
+            return 'accepted';
+        });
+    }
+
+    /**
+     * Kirim ulang penawaran tanpa melampaui kuota tugas.
+     */
+    public function reoffer(TaskAssignment $assignment): string
+    {
+        return DB::transaction(function () use ($assignment): string {
+            $task = VolunteerTask::query()
+                ->lockForUpdate()
+                ->find($assignment->volunteer_task_id);
+            $lockedAssignment = TaskAssignment::query()
+                ->lockForUpdate()
+                ->find($assignment->id);
+
+            if (! $task || ! $lockedAssignment || ! in_array($task->status, ['terbuka', 'berjalan'], true)) {
+                return 'inactive';
+            }
+
+            if ($lockedAssignment->status !== 'ditolak') {
+                return 'unavailable';
+            }
+
+            $taken = $task->assignments()
+                ->whereIn('status', ['ditawarkan', 'diterima', 'selesai'])
+                ->count();
+
+            if ($taken >= $task->quota) {
+                return 'full';
+            }
+
+            $lockedAssignment->update(['status' => 'ditawarkan', 'reject_reason' => null]);
+
+            return 'offered';
+        });
     }
 
     /** @return list<object> */

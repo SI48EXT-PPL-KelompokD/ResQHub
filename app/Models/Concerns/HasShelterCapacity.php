@@ -134,16 +134,16 @@ trait HasShelterCapacity
     {
         return match ($status) {
             'tersedia' => $query->where('status', '!=', 'ditutup')
-                                ->where('status', '!=', 'penuh')
-                                ->whereRaw('(occupancy * 1.0 / NULLIF(capacity, 0)) < 0.8'),
+                ->where('status', '!=', 'penuh')
+                ->whereRaw('(occupancy * 1.0 / NULLIF(capacity, 0)) < 0.8'),
             'hampir_penuh' => $query->where('status', '!=', 'ditutup')
-                                     ->where('status', '!=', 'penuh')
-                                     ->whereRaw('(occupancy * 1.0 / NULLIF(capacity, 0)) >= 0.8 AND (occupancy * 1.0 / NULLIF(capacity, 0)) < 1.0'),
+                ->where('status', '!=', 'penuh')
+                ->whereRaw('(occupancy * 1.0 / NULLIF(capacity, 0)) >= 0.8 AND (occupancy * 1.0 / NULLIF(capacity, 0)) < 1.0'),
             'penuh' => $query->where('status', '!=', 'ditutup')
-                             ->where(function (Builder $sub) {
-                                 $sub->where('status', 'penuh')
-                                     ->orWhereRaw('occupancy >= capacity');
-                             }),
+                ->where(function (Builder $sub) {
+                    $sub->where('status', 'penuh')
+                        ->orWhereRaw('occupancy >= capacity');
+                }),
             'ditutup' => $query->where('status', 'ditutup'),
             default => $query,
         };

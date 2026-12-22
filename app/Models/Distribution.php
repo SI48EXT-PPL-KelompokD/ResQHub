@@ -102,6 +102,6 @@ class Distribution extends Model
             return null;
         }
 
-        return asset('storage/' . ltrim($this->photo_path, '/'));
+        return asset('storage/'.ltrim($this->photo_path, '/'));
     }
 }

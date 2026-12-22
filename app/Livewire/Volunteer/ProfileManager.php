@@ -54,11 +54,11 @@ class ProfileManager extends Component
 
     public $availability = 'siap';
 
-    public $str_number = null;
+    public ?string $str_number = null;
 
     public array $selectedSkills = [];
 
-    public $certificate = null;
+    public mixed $certificate = null;
 
     public bool $removeCertificate = false;
 
@@ -72,8 +72,9 @@ class ProfileManager extends Component
 
     private function currentUser(): User
     {
-        /** @var User $user */
-        $user = auth()->user();
+        $user = request()->user();
+
+        abort_unless($user instanceof User, 401);
 
         return $user;
     }

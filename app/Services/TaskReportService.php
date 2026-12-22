@@ -8,7 +8,9 @@ use App\Models\User;
 use App\Models\VolunteerTask;
 use App\Notifications\TaskReportSubmitted;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 
 class TaskReportService
 {
@@ -20,27 +22,30 @@ class TaskReportService
      */
     public function create(TaskAssignment $assignment, array $data, array $photos = []): TaskReport
     {
-        $task = $assignment->volunteerTask;
+        $report = DB::transaction(function () use ($assignment, $data, $photos): TaskReport {
+            $lockedAssignment = $this->lockActiveAssignment($assignment, ['diterima']);
+            $task = $lockedAssignment->volunteerTask;
+            $lat = is_numeric($data['lat'] ?? null) ? (float) $data['lat'] : (float) $task->lat;
+            $lng = is_numeric($data['lng'] ?? null) ? (float) $data['lng'] : (float) $task->lng;
+            $paths = $this->storePhotos($photos);
+            $note = trim((string) ($data['note'] ?? ''));
 
-        $lat = is_numeric($data['lat'] ?? null) ? (float) $data['lat'] : (float) $task->lat;
-        $lng = is_numeric($data['lng'] ?? null) ? (float) $data['lng'] : (float) $task->lng;
+            $report = TaskReport::create([
+                'task_assignment_id' => $lockedAssignment->id,
+                'type' => $data['type'],
+                'lat' => $lat,
+                'lng' => $lng,
+                'note' => $note !== '' ? $note : null,
+                'photo_path' => $paths[0] ?? null,
+                'photo_paths' => $paths !== [] ? $paths : null,
+            ]);
 
-        $paths = $this->storePhotos($photos);
-        $note = trim((string) ($data['note'] ?? ''));
+            if ($data['type'] === 'selesai') {
+                $lockedAssignment->update(['status' => 'selesai']);
+            }
 
-        $report = TaskReport::create([
-            'task_assignment_id' => $assignment->id,
-            'type' => $data['type'],
-            'lat' => $lat,
-            'lng' => $lng,
-            'note' => $note !== '' ? $note : null,
-            'photo_path' => $paths[0] ?? null,
-            'photo_paths' => $paths !== [] ? $paths : null,
-        ]);
-
-        if ($data['type'] === 'selesai') {
-            $assignment->update(['status' => 'selesai']);
-        }
+            return $report->load('assignment.volunteerTask');
+        });
 
         $this->notifyCoordinators($report);
 
@@ -57,47 +62,88 @@ class TaskReportService
      */
     public function update(TaskReport $report, array $data, array $photos = [], array $keepPaths = []): void
     {
-        $task = $report->assignment?->volunteerTask;
+        $removedPaths = DB::transaction(function () use ($report, $data, $photos, $keepPaths): array {
+            $assignment = $report->assignment;
+            if (! $assignment) {
+                throw $this->inactiveReportException();
+            }
 
-        $lat = is_numeric($data['lat'] ?? null) ? (float) $data['lat'] : (float) ($task?->lat ?? $report->lat);
-        $lng = is_numeric($data['lng'] ?? null) ? (float) $data['lng'] : (float) ($task?->lng ?? $report->lng);
+            $lockedAssignment = $this->lockAssignmentForReportMutation($assignment);
+            $lockedReport = TaskReport::query()
+                ->lockForUpdate()
+                ->where('task_assignment_id', $lockedAssignment->id)
+                ->find($report->id);
 
-        $previousPaths = $report->photoPaths();
-        $keptPaths = array_values(array_intersect($previousPaths, $keepPaths));
-        $paths = array_values(array_merge($keptPaths, $this->storePhotos($photos)));
-        $note = trim((string) ($data['note'] ?? ''));
+            if (! $lockedReport || $lockedReport->isConfirmed()) {
+                throw $this->inactiveReportException();
+            }
 
-        $report->update([
-            'type' => $data['type'],
-            'lat' => $lat,
-            'lng' => $lng,
-            'note' => $note !== '' ? $note : null,
-            'photo_path' => $paths[0] ?? null,
-            'photo_paths' => $paths !== [] ? $paths : null,
-        ]);
+            $task = $lockedAssignment->volunteerTask;
+            $lat = is_numeric($data['lat'] ?? null) ? (float) $data['lat'] : (float) ($task->lat ?? $lockedReport->lat);
+            $lng = is_numeric($data['lng'] ?? null) ? (float) $data['lng'] : (float) ($task->lng ?? $lockedReport->lng);
+            $previousPaths = $lockedReport->photoPaths();
+            $keptPaths = array_values(array_intersect($previousPaths, $keepPaths));
+            $paths = array_values(array_merge($keptPaths, $this->storePhotos($photos)));
+            $note = trim((string) ($data['note'] ?? ''));
 
-        foreach (array_diff($previousPaths, $paths) as $removedPath) {
+            $lockedReport->update([
+                'type' => $data['type'],
+                'lat' => $lat,
+                'lng' => $lng,
+                'note' => $note !== '' ? $note : null,
+                'photo_path' => $paths[0] ?? null,
+                'photo_paths' => $paths !== [] ? $paths : null,
+            ]);
+
+            if (in_array($lockedAssignment->volunteerTask->status, ['terbuka', 'berjalan'], true)) {
+                if ($data['type'] === 'selesai') {
+                    $lockedAssignment->update(['status' => 'selesai']);
+                } elseif ($lockedAssignment->status === 'selesai') {
+                    $lockedAssignment->update(['status' => 'diterima']);
+                }
+            }
+
+            return array_values(array_diff($previousPaths, $paths));
+        });
+
+        foreach ($removedPaths as $removedPath) {
             Storage::disk('public')->delete($removedPath);
-        }
-
-        if ($data['type'] === 'selesai') {
-            $report->assignment?->update(['status' => 'selesai']);
-        } elseif ($report->assignment?->status === 'selesai') {
-            $report->assignment?->update(['status' => 'diterima']);
         }
     }
 
     public function delete(TaskReport $report): void
     {
-        foreach ($report->photoPaths() as $photoPath) {
+        $photoPaths = DB::transaction(function () use ($report): array {
+            $assignment = $report->assignment;
+            if (! $assignment) {
+                throw $this->inactiveReportException();
+            }
+
+            $lockedAssignment = $this->lockAssignmentForReportMutation($assignment);
+            $lockedReport = TaskReport::query()
+                ->lockForUpdate()
+                ->where('task_assignment_id', $lockedAssignment->id)
+                ->find($report->id);
+
+            if (! $lockedReport || $lockedReport->isConfirmed()) {
+                throw $this->inactiveReportException();
+            }
+
+            $photoPaths = $lockedReport->photoPaths();
+
+            if ($lockedReport->type === 'selesai'
+                && in_array($lockedAssignment->volunteerTask->status, ['terbuka', 'berjalan'], true)) {
+                $lockedAssignment->update(['status' => 'diterima']);
+            }
+
+            $lockedReport->delete();
+
+            return $photoPaths;
+        });
+
+        foreach ($photoPaths as $photoPath) {
             Storage::disk('public')->delete($photoPath);
         }
-
-        if ($report->type === 'selesai') {
-            $report->assignment?->update(['status' => 'diterima']);
-        }
-
-        $report->delete();
     }
 
     /**
@@ -150,6 +196,66 @@ class TaskReportService
         }
 
         return $paths;
+    }
+
+    /**
+     * Lock task before assignment to serialize report writes with cancellation.
+     *
+     * @param  list<string>  $allowedStatuses
+     */
+    private function lockActiveAssignment(TaskAssignment $assignment, array $allowedStatuses): TaskAssignment
+    {
+        $task = VolunteerTask::query()
+            ->lockForUpdate()
+            ->find($assignment->volunteer_task_id);
+
+        if (! $task || ! in_array($task->status, ['terbuka', 'berjalan'], true)) {
+            throw $this->inactiveReportException();
+        }
+
+        $lockedAssignment = TaskAssignment::query()
+            ->lockForUpdate()
+            ->whereKey($assignment->id)
+            ->where('volunteer_task_id', $task->id)
+            ->first();
+
+        if (! $lockedAssignment || ! in_array($lockedAssignment->status, $allowedStatuses, true)) {
+            throw $this->inactiveReportException();
+        }
+
+        return $lockedAssignment->setRelation('volunteerTask', $task);
+    }
+
+    private function lockAssignmentForReportMutation(TaskAssignment $assignment): TaskAssignment
+    {
+        $task = VolunteerTask::query()
+            ->lockForUpdate()
+            ->find($assignment->volunteer_task_id);
+
+        if (! $task) {
+            throw $this->inactiveReportException();
+        }
+
+        $lockedAssignment = TaskAssignment::query()
+            ->lockForUpdate()
+            ->whereKey($assignment->id)
+            ->where('volunteer_task_id', $task->id)
+            ->first();
+
+        if (! $lockedAssignment
+            || (in_array($task->status, ['terbuka', 'berjalan'], true)
+                && ! in_array($lockedAssignment->status, ['diterima', 'selesai'], true))) {
+            throw $this->inactiveReportException();
+        }
+
+        return $lockedAssignment->setRelation('volunteerTask', $task);
+    }
+
+    private function inactiveReportException(): ValidationException
+    {
+        return ValidationException::withMessages([
+            'report' => 'Penugasan tidak ditemukan atau laporan sudah dikonfirmasi.',
+        ]);
     }
 
     private function notifyCoordinators(TaskReport $report): void

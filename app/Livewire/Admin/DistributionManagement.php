@@ -13,7 +13,6 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -30,50 +29,80 @@ class DistributionManagement extends Component
 
     // Filter & Search
     public string $search = '';
+
     public string $shelterFilter = '';
+
     public string $itemFilter = '';
+
     public string $recipientFilter = ''; // '', 'refugee', 'group'
+
     public string $statusFilter = 'all'; // 'all', 'aktif', 'dibatalkan'
+
     public string $startDate = '';
+
     public string $endDate = '';
 
     // Modals
     public bool $showCreateModal = false;
+
     public bool $showDetailModal = false;
+
     public bool $showEditModal = false;
+
     public bool $showCancelModal = false;
 
     // Form: Tambah Penyaluran (AC 1)
     public string|int $shelterId = '';
+
     public string $distributionType = 'item'; // 'item' | 'package'
+
     public string|int $itemId = '';
+
     public string|int $aidPackageId = '';
+
     public string|int $quantity = 1;
+
     public string $recipientType = 'refugee'; // 'refugee' | 'group'
+
     public string|int $refugeeId = '';
+
     public string $recipientNote = '';
+
     public string $distributedAt = '';
+
     public $photo = null;
+
     public array $duplicateWarnings = [];
 
     // Modal Detail (AC 2)
     public ?int $detailDistributionId = null;
+
     public ?Distribution $detailDistribution = null;
 
     // Form: Koreksi Penyaluran (AC 3)
     public ?int $editDistributionId = null;
+
     public ?Distribution $editDistribution = null;
+
     public string|int $editQuantity = 1;
+
     public string $editRecipientType = 'refugee';
+
     public string|int $editRefugeeId = '';
+
     public string $editRecipientNote = '';
+
     public string $editReason = '';
+
     public $editPhoto = null;
+
     public array $editDuplicateWarnings = [];
 
     // Form: Pembatalan Penyaluran (AC 4)
     public ?int $cancelDistributionId = null;
+
     public ?Distribution $cancelDistribution = null;
+
     public string $cancelReason = '';
 
     // Flash Notification
@@ -195,6 +224,7 @@ class DistributionManagement extends Component
     {
         if ($this->recipientType !== 'refugee' || ! $this->shelterId || ! $this->refugeeId) {
             $this->duplicateWarnings = [];
+
             return;
         }
 
@@ -214,6 +244,7 @@ class DistributionManagement extends Component
     {
         if (! $this->editDistribution || $this->editRecipientType !== 'refugee' || ! $this->editRefugeeId) {
             $this->editDuplicateWarnings = [];
+
             return;
         }
 
@@ -344,7 +375,7 @@ class DistributionManagement extends Component
             if ($photoPath) {
                 Storage::disk('public')->delete($photoPath);
             }
-            $this->notify('error', 'Gagal mencatat penyaluran: ' . $e->getMessage());
+            $this->notify('error', 'Gagal mencatat penyaluran: '.$e->getMessage());
         }
     }
 
@@ -394,6 +425,7 @@ class DistributionManagement extends Component
 
         if (! $distribution->canBeModifiedOrCancelled()) {
             $this->notify('error', 'Penyaluran hanya dapat dikoreksi pada hari yang sama dan belum dibatalkan.');
+
             return;
         }
 
@@ -503,7 +535,7 @@ class DistributionManagement extends Component
             if ($newPhotoPath) {
                 Storage::disk('public')->delete($newPhotoPath);
             }
-            $this->notify('error', 'Gagal mengoreksi penyaluran: ' . $e->getMessage());
+            $this->notify('error', 'Gagal mengoreksi penyaluran: '.$e->getMessage());
         }
     }
 
@@ -521,6 +553,7 @@ class DistributionManagement extends Component
 
         if (! $distribution->canBeModifiedOrCancelled()) {
             $this->notify('error', 'Penyaluran hanya dapat dibatalkan pada hari yang sama dan belum dibatalkan.');
+
             return;
         }
 
@@ -572,7 +605,7 @@ class DistributionManagement extends Component
         } catch (\InvalidArgumentException $e) {
             $this->addError('cancelReason', $e->getMessage());
         } catch (\Exception $e) {
-            $this->notify('error', 'Gagal membatalkan penyaluran: ' . $e->getMessage());
+            $this->notify('error', 'Gagal membatalkan penyaluran: '.$e->getMessage());
         }
     }
 
@@ -648,7 +681,7 @@ class DistributionManagement extends Component
 
         // Pencarian Penerima / Barang / Paket / Posko
         if (trim($this->search) !== '') {
-            $term = '%' . trim($this->search) . '%';
+            $term = '%'.trim($this->search).'%';
             $query->where(function ($q) use ($term) {
                 $q->where('recipient_note', 'like', $term)
                     ->orWhereHas('refugee', fn ($r) => $r->where('head_name', 'like', $term)->orWhere('nik', 'like', $term))

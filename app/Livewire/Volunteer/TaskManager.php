@@ -20,6 +20,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -207,7 +208,7 @@ class TaskManager extends Component
         }
 
         if (! in_array($task->status, ['terbuka', 'berjalan'], true)) {
-            $this->notify('Tugas yang sudah selesai tidak dapat diubah.', 'error');
+            $this->notify('Tugas yang sudah dibatalkan atau selesai tidak dapat diubah.', 'error');
 
             return;
         }
@@ -419,32 +420,51 @@ class TaskManager extends Component
         $task = VolunteerTask::findOrFail($this->editingId);
 
         if (! in_array($task->status, ['terbuka', 'berjalan'], true)) {
-            $this->notify('Tugas yang sudah selesai tidak dapat diubah.', 'error');
+            $this->notify('Tugas yang sudah dibatalkan atau selesai tidak dapat diubah.', 'error');
 
             return;
         }
 
         $validated = $this->validateTaskForm();
+        $existingAssignmentIds = $task->assignments()
+            ->whereIn('status', ['ditawarkan', 'diterima'])
+            ->pluck('id');
 
-        $task->update([
-            'shelter_id' => $validated['shelterId'] ?? null,
-            'skill_id' => $validated['skillId'],
-            'title' => $validated['title'],
-            'description' => $validated['description'],
-            'lat' => $validated['lat'],
-            'lng' => $validated['lng'],
-            'quota' => (int) $validated['quota'],
-            'start_at' => $validated['startAt'],
-            'end_at' => $validated['endAt'],
-        ]);
+        try {
+            $offered = app(TaskOfferService::class)->updateWithOffers($task, [
+                'shelter_id' => $validated['shelterId'] ?? null,
+                'skill_id' => $validated['skillId'],
+                'title' => $validated['title'],
+                'description' => $validated['description'],
+                'lat' => $validated['lat'],
+                'lng' => $validated['lng'],
+                'quota' => (int) $validated['quota'],
+                'start_at' => $validated['startAt'],
+                'end_at' => $validated['endAt'],
+            ], $this->selectedProfiles, (int) $this->skillId);
+        } catch (ValidationException $exception) {
+            $errors = $exception->errors();
+
+            if (isset($errors['task'])) {
+                $this->notify($errors['task'][0], 'error');
+
+                return;
+            }
+
+            foreach ($errors as $field => $messages) {
+                $this->addError($field, $messages[0]);
+            }
+
+            return;
+        }
+
+        $task->refresh();
 
         $task->assignments()
-            ->whereIn('status', ['ditawarkan', 'diterima'])
+            ->whereIn('id', $existingAssignmentIds)
             ->with('volunteerProfile.user')
             ->get()
             ->each(fn (TaskAssignment $assignment) => $assignment->volunteerProfile?->user?->notify(new TaskUpdated($task)));
-
-        $offered = app(TaskOfferService::class)->offerSelected($task, $this->selectedProfiles, (int) $this->skillId);
 
         $this->notify($offered > 0
             ? "Perubahan tugas \"{$task->title}\" disimpan, {$offered} penawaran baru dikirim, dan relawan yang ditugaskan diberi notifikasi."
@@ -467,29 +487,25 @@ class TaskManager extends Component
 
         $task = $assignment->volunteerTask;
 
-        if (! $task || ! in_array($task->status, ['terbuka', 'berjalan'], true)) {
+        $result = app(TaskOfferService::class)->reoffer($assignment);
+
+        if ($result === 'inactive') {
             $this->notify('Penawaran hanya bisa dikirim ulang untuk tugas yang belum selesai.', 'error');
 
             return;
         }
 
-        if ($assignment->status !== 'ditolak') {
+        if ($result === 'unavailable') {
             $this->notify('Penawaran ini sudah aktif atau sudah selesai.', 'error');
 
             return;
         }
 
-        $taken = $task->assignments()
-            ->whereIn('status', ['ditawarkan', 'diterima', 'selesai'])
-            ->count();
-
-        if ($taken >= $task->quota) {
+        if ($result === 'full') {
             $this->notify('Kuota tugas sudah penuh. Tambah kuota dulu sebelum menawar ulang.', 'error');
 
             return;
         }
-
-        $assignment->update(['status' => 'ditawarkan', 'reject_reason' => null]);
 
         $volunteer = $assignment->volunteerProfile?->user;
         $volunteer?->notify(new TaskOfferReceived($task));
@@ -617,26 +633,23 @@ class TaskManager extends Component
 
         $task = $assignment->volunteerTask;
 
-        if (! $task || ! in_array($task->status, ['terbuka', 'berjalan'], true)) {
-            $assignment->update([
-                'status' => 'ditolak',
-                'reject_reason' => 'Tugas sudah tidak aktif.',
-            ]);
+        $result = app(TaskOfferService::class)->accept($assignment, (int) $this->currentUser()->volunteerProfile?->id);
 
+        if ($result === 'inactive') {
             $this->notify('Tugas ini sudah dibatalkan atau selesai sehingga tidak dapat diterima.', 'error');
 
             return;
         }
 
-        $assignment->update(['status' => 'diterima']);
+        if ($result === 'full') {
+            $this->notify('Kuota tugas sudah terpenuhi. Penawaran ini tidak dapat diterima.', 'error');
 
-        $accepted = $task->assignments()->whereIn('status', ['diterima', 'selesai'])->count();
-
-        if ($accepted >= $task->quota) {
-            $task->update(['status' => 'berjalan']);
+            return;
         }
 
-        $this->notify("Penawaran tugas \"{$task->title}\" diterima.");
+        if ($result === 'accepted') {
+            $this->notify("Penawaran tugas \"{$assignment->volunteerTask->title}\" diterima.");
+        }
     }
 
     public function declineOffer(int $assignmentId): void
@@ -793,12 +806,18 @@ class TaskManager extends Component
 
         $this->validateReport();
 
-        $report = app(TaskReportService::class)->create($assignment, [
-            'type' => $this->reportType,
-            'note' => $this->reportNote,
-            'lat' => $this->reportLat,
-            'lng' => $this->reportLng,
-        ], $this->reportPhotos);
+        try {
+            $report = app(TaskReportService::class)->create($assignment, [
+                'type' => $this->reportType,
+                'note' => $this->reportNote,
+                'lat' => $this->reportLat,
+                'lng' => $this->reportLng,
+            ], $this->reportPhotos);
+        } catch (ValidationException $exception) {
+            $this->notify($exception->errors()['report'][0] ?? 'Tugas sudah tidak aktif.', 'error');
+
+            return;
+        }
 
         $distance = $report->distanceFromTaskMeters();
         $warning = $this->reportType === 'checkin' && $distance !== null && $distance > 1000;
@@ -830,13 +849,20 @@ class TaskManager extends Component
 
         $this->validateReport();
 
-        app(TaskReportService::class)->update($report, [
-            'type' => $this->reportType,
-            'note' => $this->reportNote,
-            'lat' => $this->reportLat,
-            'lng' => $this->reportLng,
-        ], $this->reportPhotos, $this->reportExistingPhotos);
+        try {
+            app(TaskReportService::class)->update($report, [
+                'type' => $this->reportType,
+                'note' => $this->reportNote,
+                'lat' => $this->reportLat,
+                'lng' => $this->reportLng,
+            ], $this->reportPhotos, $this->reportExistingPhotos);
+        } catch (ValidationException $exception) {
+            $this->notify($exception->errors()['report'][0] ?? 'Tugas sudah tidak aktif.', 'error');
 
+            return;
+        }
+
+        $report->refresh();
         $this->closeReportModal();
         $this->notify('Laporan '.$report->typeLabel().' berhasil diperbarui.');
     }
@@ -891,7 +917,13 @@ class TaskManager extends Component
             return;
         }
 
-        app(TaskReportService::class)->delete($report);
+        try {
+            app(TaskReportService::class)->delete($report);
+        } catch (ValidationException $exception) {
+            $this->notify($exception->errors()['report'][0] ?? 'Tugas sudah tidak aktif.', 'error');
+
+            return;
+        }
 
         $this->notify('Laporan '.$report->typeLabel().' berhasil dihapus.');
     }

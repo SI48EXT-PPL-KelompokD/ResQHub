@@ -45,7 +45,7 @@ class DonationReceipt extends Model
 
     public function isCancelled(): bool
     {
-        return !is_null($this->cancel_reason) || !is_null($this->deleted_at);
+        return ! is_null($this->cancel_reason) || ! is_null($this->deleted_at);
     }
 
     public function canBeModifiedOrCancelled(): bool
@@ -59,7 +59,7 @@ class DonationReceipt extends Model
         }
 
         $itemId = $this->goodsDonation?->aidNeed?->item_id;
-        if (!$itemId) {
+        if (! $itemId) {
             return true;
         }
 
