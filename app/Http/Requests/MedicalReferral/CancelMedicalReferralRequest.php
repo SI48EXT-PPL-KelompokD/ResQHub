@@ -2,17 +2,16 @@
 
 namespace App\Http\Requests\MedicalReferral;
 
-use App\Models\User;
+use App\Models\MedicalReferral;
 use Illuminate\Foundation\Http\FormRequest;
 
 class CancelMedicalReferralRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        /** @var User|null $user */
-        $user = $this->user();
+        $referral = $this->route('medicalReferral');
 
-        return $user !== null && $user->isNakes();
+        return $referral instanceof MedicalReferral && ($this->user()?->can('cancel', $referral) ?? false);
     }
 
     /**

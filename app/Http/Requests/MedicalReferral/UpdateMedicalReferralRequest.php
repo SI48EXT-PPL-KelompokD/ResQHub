@@ -3,7 +3,6 @@
 namespace App\Http\Requests\MedicalReferral;
 
 use App\Models\MedicalReferral;
-use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -11,25 +10,9 @@ class UpdateMedicalReferralRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        /** @var User|null $user */
-        $user = $this->user();
         $referral = $this->route('medicalReferral');
 
-        if ($user === null || ! ($referral instanceof MedicalReferral)) {
-            return false;
-        }
-
-        if ($user->isNakes()) {
-            return true;
-        }
-
-        if ($user->isKoordinator()) {
-            $shelterId = (int) $referral->healthCheck?->refugee?->shelter_id;
-
-            return $shelterId > 0 && $user->canManageShelter($shelterId);
-        }
-
-        return false;
+        return $referral instanceof MedicalReferral && ($this->user()?->can('update', $referral) ?? false);
     }
 
     /**

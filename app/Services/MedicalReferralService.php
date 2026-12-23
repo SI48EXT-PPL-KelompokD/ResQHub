@@ -240,28 +240,28 @@ class MedicalReferralService
      */
     public function createReferral(User $user, array $data): MedicalReferral
     {
-        $this->ensureIsNakes($user);
+        abort_unless($user->can('create', MedicalReferral::class), 403);
 
-        $healthCheck = HealthCheck::with('refugee.shelter.coordinator')
-            ->find((int) ($data['health_check_id'] ?? 0));
+        $referral = DB::transaction(function () use ($user, $data) {
+            $healthCheck = HealthCheck::with('refugee.shelter.coordinator')
+                ->lockForUpdate()->find((int) ($data['health_check_id'] ?? 0));
 
-        if (! $healthCheck) {
-            throw ValidationException::withMessages([
-                'health_check_id' => ['Catatan pemeriksaan asal tidak ditemukan atau sudah dihapus.'],
-            ]);
-        }
+            if (! $healthCheck) {
+                throw ValidationException::withMessages([
+                    'health_check_id' => ['Catatan pemeriksaan asal tidak ditemukan atau sudah dihapus.'],
+                ]);
+            }
 
-        $hasActiveReferral = $healthCheck->referrals()
-            ->notCancelled()
-            ->exists();
+            $hasActiveReferral = $healthCheck->referrals()
+                ->notCancelled()
+                ->exists();
 
-        if ($hasActiveReferral) {
-            throw ValidationException::withMessages([
-                'health_check_id' => ['Pemeriksaan ini sudah memiliki rujukan medis yang aktif.'],
-            ]);
-        }
+            if ($hasActiveReferral) {
+                throw ValidationException::withMessages([
+                    'health_check_id' => ['Pemeriksaan ini sudah memiliki rujukan medis yang aktif.'],
+                ]);
+            }
 
-        $referral = DB::transaction(function () use ($user, $healthCheck, $data) {
             $referral = MedicalReferral::create([
                 'health_check_id' => $healthCheck->id,
                 'facility_name' => trim((string) $data['facility_name']),
@@ -283,10 +283,10 @@ class MedicalReferralService
                 'note' => 'Rujukan medis diajukan oleh tenaga kesehatan.',
             ]);
 
-            return $referral;
+            return $referral->setRelation('healthCheck', $healthCheck);
         });
 
-        $this->notifyCoordinator($referral, $healthCheck);
+        $this->notifyCoordinator($referral, $referral->healthCheck);
 
         return $referral->fresh([
             'healthCheck.refugee.shelter',
@@ -304,50 +304,51 @@ class MedicalReferralService
      */
     public function updateReferralStatus(User $user, MedicalReferral $referral, array $data): MedicalReferral
     {
-        $referral->loadMissing('healthCheck.refugee.shelter');
-        $this->ensureCanUpdate($user, $referral);
+        $updated = DB::transaction(function () use ($user, $referral, $data) {
+            $referral = MedicalReferral::lockForUpdate()->findOrFail($referral->id);
+            $referral->loadMissing('healthCheck.refugee.shelter');
+            abort_unless($user->can('update', $referral), 403);
 
-        if (! $referral->canUpdateStatus()) {
-            throw ValidationException::withMessages([
-                'status' => ['Rujukan yang sudah selesai atau dibatalkan tidak dapat diperbarui lagi.'],
-            ]);
-        }
-
-        $newStatus = (string) ($data['status'] ?? '');
-
-        if (! in_array($newStatus, MedicalReferral::UPDATABLE_STATUSES, true)) {
-            throw ValidationException::withMessages([
-                'status' => ['Status rujukan yang dipilih tidak valid.'],
-            ]);
-        }
-
-        if (! $referral->canTransitionTo($newStatus)) {
-            throw ValidationException::withMessages([
-                'status' => [
-                    sprintf(
-                        'Status tidak dapat diubah mundur dari %s ke %s.',
-                        $referral->status_label,
-                        MedicalReferral::statusLabel($newStatus)
-                    ),
-                ],
-            ]);
-        }
-
-        $outcome = null;
-        if ($newStatus === MedicalReferral::STATUS_SELESAI) {
-            $rawOutcome = trim((string) ($data['outcome'] ?? ''));
-            if (! in_array($rawOutcome, MedicalReferral::OUTCOMES, true)) {
+            if (! $referral->canUpdateStatus()) {
                 throw ValidationException::withMessages([
-                    'outcome' => ['Hasil akhir (kembali ke posko atau dirawat) wajib dipilih saat status Selesai.'],
+                    'status' => ['Rujukan yang sudah selesai atau dibatalkan tidak dapat diperbarui lagi.'],
                 ]);
             }
-            $outcome = $rawOutcome;
-        }
 
-        $note = trim((string) ($data['progress_note'] ?? ''));
-        $oldStatus = $referral->status;
+            $newStatus = (string) ($data['status'] ?? '');
 
-        $updated = DB::transaction(function () use ($user, $referral, $data, $oldStatus, $newStatus, $outcome, $note) {
+            if (! in_array($newStatus, MedicalReferral::UPDATABLE_STATUSES, true)) {
+                throw ValidationException::withMessages([
+                    'status' => ['Status rujukan yang dipilih tidak valid.'],
+                ]);
+            }
+
+            if (! $referral->canTransitionTo($newStatus)) {
+                throw ValidationException::withMessages([
+                    'status' => [
+                        sprintf(
+                            'Status tidak dapat diubah mundur dari %s ke %s.',
+                            $referral->status_label,
+                            MedicalReferral::statusLabel($newStatus)
+                        ),
+                    ],
+                ]);
+            }
+
+            $outcome = null;
+            if ($newStatus === MedicalReferral::STATUS_SELESAI) {
+                $rawOutcome = trim((string) ($data['outcome'] ?? ''));
+                if (! in_array($rawOutcome, MedicalReferral::OUTCOMES, true)) {
+                    throw ValidationException::withMessages([
+                        'outcome' => ['Hasil akhir (kembali ke posko atau dirawat) wajib dipilih saat status Selesai.'],
+                    ]);
+                }
+                $outcome = $rawOutcome;
+            }
+
+            $note = trim((string) ($data['progress_note'] ?? ''));
+            $oldStatus = $referral->status;
+
             if ($user->isNakes() && $referral->isDiajukan()) {
                 if (array_key_exists('facility_name', $data) && trim((string) $data['facility_name']) !== '') {
                     $referral->facility_name = trim((string) $data['facility_name']);
@@ -393,7 +394,7 @@ class MedicalReferralService
      */
     public function cancelReferral(User $user, MedicalReferral $referral, string $cancelReason): MedicalReferral
     {
-        $this->ensureIsNakes($user);
+        abort_unless($user->can('cancel', $referral), 403);
 
         $cleanReason = trim($cancelReason);
         if ($cleanReason === '') {
@@ -402,15 +403,16 @@ class MedicalReferralService
             ]);
         }
 
-        if (! $referral->canBeCancelled()) {
-            throw ValidationException::withMessages([
-                'cancel' => ['Rujukan yang sudah berjalan, selesai, atau dibatalkan tidak dapat dibatalkan/dihapus.'],
-            ]);
-        }
+        $cancelled = DB::transaction(function () use ($user, $referral, $cleanReason) {
+            $referral = MedicalReferral::lockForUpdate()->findOrFail($referral->id);
+            if (! $referral->canBeCancelled()) {
+                throw ValidationException::withMessages([
+                    'cancel' => ['Rujukan yang sudah berjalan, selesai, atau dibatalkan tidak dapat dibatalkan/dihapus.'],
+                ]);
+            }
 
-        $oldStatus = $referral->status;
+            $oldStatus = $referral->status;
 
-        $cancelled = DB::transaction(function () use ($user, $referral, $oldStatus, $cleanReason) {
             $referral->status = MedicalReferral::STATUS_DIBATALKAN;
             $referral->cancel_reason = $cleanReason;
             $referral->save();
@@ -478,28 +480,6 @@ class MedicalReferralService
     {
         if ($user->isKoordinator() && ! in_array($shelterId, $this->managedShelterIds($user), true)) {
             abort(403, 'Akses Ditolak: Data rujukan medis ini bukan berasal dari posko kelolaan Anda.');
-        }
-    }
-
-    protected function ensureCanUpdate(User $user, MedicalReferral $referral): void
-    {
-        if ($user->isNakes()) {
-            return;
-        }
-
-        if ($user->isKoordinator()) {
-            $this->ensureCanAccessShelter($user, (int) $referral->healthCheck?->refugee?->shelter_id);
-
-            return;
-        }
-
-        abort(403, 'Akses Ditolak: Hanya Tenaga Kesehatan atau Koordinator Posko terkait yang dapat memperbarui status rujukan.');
-    }
-
-    protected function ensureIsNakes(User $user): void
-    {
-        if (! $user->isNakes()) {
-            abort(403, 'Akses Ditolak: Hanya Tenaga Kesehatan yang dapat membuat atau membatalkan rujukan medis.');
         }
     }
 }
