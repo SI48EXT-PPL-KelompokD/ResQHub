@@ -2,12 +2,15 @@
 
 namespace App\Http\Requests;
 
+use App\Http\Requests\Concerns\ItemRules;
 use App\Models\Item;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class UpdateItemRequest extends FormRequest
 {
+    use ItemRules;
+
     public function authorize(): bool
     {
         return $this->user()?->can('update', $this->route('item')) ?? false;
@@ -18,17 +21,14 @@ class UpdateItemRequest extends FormRequest
         /** @var Item $item */
         $item = $this->route('item');
 
-        return [
+        return array_merge([
             'name' => [
                 'required', 'string', 'max:150',
                 Rule::unique('items', 'name')
                     ->where(fn ($query) => $query->where('unit', $this->input('unit')))
                     ->ignore($item->id),
             ],
-            'category' => ['required', Rule::in(['pangan', 'sandang', 'kebersihan', 'obat_obatan', 'perlengkapan_bayi', 'peralatan'])],
-            'unit' => ['required', 'string', 'max:20'],
-            'min_threshold' => ['required', 'integer', 'min:0'],
-        ];
+        ], $this->itemFieldRules());
     }
 
     public function withValidator($validator): void
@@ -41,12 +41,5 @@ class UpdateItemRequest extends FormRequest
                 $validator->errors()->add('unit', 'Satuan tidak dapat diubah karena barang ini sudah memiliki stok.');
             }
         });
-    }
-
-    public function messages(): array
-    {
-        return [
-            'name.unique' => 'Nama barang dengan satuan tersebut sudah ada.',
-        ];
     }
 }
