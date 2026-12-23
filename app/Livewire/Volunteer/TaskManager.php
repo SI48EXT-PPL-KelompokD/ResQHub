@@ -5,21 +5,15 @@ namespace App\Livewire\Volunteer;
 use App\Models\Skill;
 use App\Models\SosRequest;
 use App\Models\TaskAssignment;
-use App\Models\TaskReport;
 use App\Models\User;
 use App\Models\VolunteerTask;
-use App\Notifications\TaskOfferReceived;
 use App\Notifications\TaskUpdated;
-use App\Services\TaskCancellationService;
 use App\Services\TaskCompletionService;
 use App\Services\TaskOfferService;
-use App\Services\TaskReportService;
-use App\Services\VolunteerRecommendationService;
-use App\Support\GeoDistance;
+use Illuminate\Contracts\View\View;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
@@ -30,6 +24,9 @@ use Livewire\WithFileUploads;
 #[Title('Tugas Relawan')]
 class TaskManager extends Component
 {
+    use Concerns\ManagesTaskCancellation;
+    use Concerns\ManagesTaskOffers;
+    use Concerns\ManagesTaskReports;
     use WithFileUploads;
 
     public string $statusFilter = 'semua';
@@ -65,79 +62,9 @@ class TaskManager extends Component
 
     public array $selectedProfiles = [];
 
-    // Pembatalan tugas
-    public const CANCEL_REASONS = [
-        'Warga sudah dievakuasi tim SAR',
-        'Kebutuhan sudah tertangani',
-        'Posko sudah ditutup',
-        'Jadwal bertabrakan dengan tugas lain',
-        'Data tugas tidak valid',
-    ];
-
-    public bool $showCancelModal = false;
-
-    public ?int $cancelTaskId = null;
-
-    public ?string $cancelTaskTitle = null;
-
-    public string $cancelReason = '';
-
-    public string $cancelReasonOther = '';
-
     public ?string $notification = null;
 
     public string $notificationType = 'success';
-
-    // Laporan pelaksanaan tugas
-    public const REPORT_TYPES = [
-        'checkin' => 'Check-in',
-        'progres' => 'Progres',
-        'selesai' => 'Selesai',
-    ];
-
-    public bool $showReportModal = false;
-
-    public ?int $reportTaskId = null;
-
-    public ?int $editingReportId = null;
-
-    public string $reportType = 'progres';
-
-    public string $reportNote = '';
-
-    public $reportLat = '';
-
-    public $reportLng = '';
-
-    public array $reportPhotos = [];
-
-    /** @var list<string> */
-    public array $reportExistingPhotos = [];
-
-    public bool $showDeleteReportModal = false;
-
-    public ?int $deletingReportId = null;
-
-    public string $deletingReportLabel = '';
-
-    // Penolakan penawaran tugas
-    public const DECLINE_REASONS = [
-        'Jadwal bertabrakan dengan tugas lain',
-        'Lokasi terlalu jauh dari domisili',
-        'Sedang menangani tugas lain',
-        'Keahlian tidak sesuai dengan kebutuhan',
-        'Alasan pribadi',
-    ];
-
-    public bool $showDeclineModal = false;
-
-    public ?int $declineAssignmentId = null;
-
-    public string $declineReasonOption = '';
-
-    public string $declineReasonOther = '';
-
-    public string $declineTaskTitle = '';
 
     private function currentUser(): User
     {
@@ -321,96 +248,6 @@ class TaskManager extends Component
         }
     }
 
-    public function updatedSkillId(): void
-    {
-        // Pilihan relawan lama tidak lagi relevan saat keahlian berubah.
-        $this->selectedProfiles = [];
-    }
-
-    public function updatedQuota(): void
-    {
-        if ($this->quota === '' || $this->quota === null) {
-            return;
-        }
-
-        $this->quota = max(1, min(50, (int) $this->quota));
-
-        if (count($this->selectedProfiles) > $this->quota) {
-            $this->selectedProfiles = array_slice($this->selectedProfiles, 0, $this->quota);
-        }
-    }
-
-    /**
-     * Profil yang sudah punya penugasan pada tugas yang sedang diubah.
-     * Mereka tidak boleh dipilih ulang agar status diterima/ditawarkan tidak turun.
-     *
-     * @return list<int>
-     */
-    private function assignedProfileIds(): array
-    {
-        if (! $this->editingId) {
-            return [];
-        }
-
-        return DB::table('task_assignments')
-            ->where('volunteer_task_id', $this->editingId)
-            ->pluck('volunteer_profile_id')
-            ->map(fn ($id) => (int) $id)
-            ->all();
-    }
-
-    public function toggleProfile(int $profileId): void
-    {
-        if (in_array($profileId, $this->assignedProfileIds(), true)) {
-            $this->notify('Relawan ini sudah ditawari atau menerima tugas ini. Gunakan tombol Tawar Ulang pada detail tugas bila perlu.', 'error');
-
-            return;
-        }
-
-        if (in_array($profileId, $this->selectedProfiles, true)) {
-            $this->selectedProfiles = array_values(array_diff($this->selectedProfiles, [$profileId]));
-
-            return;
-        }
-
-        if (count($this->selectedProfiles) >= max(1, (int) $this->quota)) {
-            $this->notify('Jumlah relawan yang dipilih tidak boleh melebihi kuota.', 'error');
-
-            return;
-        }
-
-        $this->selectedProfiles[] = $profileId;
-    }
-
-    public function sendOffers(): void
-    {
-        if (! $this->isCoordinator()) {
-            return;
-        }
-
-        $validated = $this->validateTaskForm(withSos: true);
-
-        $task = app(TaskOfferService::class)->createWithOffers(
-            $validated,
-            $this->currentUser(),
-            $this->selectedProfiles,
-        );
-
-        if (! $task) {
-            $this->notify('Belum ada kejadian bencana aktif. Tugas tidak dapat dibuat.', 'error');
-
-            return;
-        }
-
-        $offered = min(count($this->selectedProfiles), $validated['quota']);
-
-        $this->notify($offered > 0
-            ? "Tugas \"{$task->title}\" dibuat dan penawaran dikirim ke {$offered} relawan."
-            : "Tugas \"{$task->title}\" berhasil dibuat.");
-
-        $this->closePanel();
-    }
-
     public function saveChanges(): void
     {
         if (! $this->isCoordinator() || ! $this->editingId) {
@@ -473,46 +310,6 @@ class TaskManager extends Component
         $this->closePanel();
     }
 
-    public function reoffer(int $assignmentId): void
-    {
-        if (! $this->isCoordinator()) {
-            return;
-        }
-
-        $assignment = TaskAssignment::with('volunteerTask', 'volunteerProfile.user')->find($assignmentId);
-
-        if (! $assignment) {
-            return;
-        }
-
-        $task = $assignment->volunteerTask;
-
-        $result = app(TaskOfferService::class)->reoffer($assignment);
-
-        if ($result === 'inactive') {
-            $this->notify('Penawaran hanya bisa dikirim ulang untuk tugas yang belum selesai.', 'error');
-
-            return;
-        }
-
-        if ($result === 'unavailable') {
-            $this->notify('Penawaran ini sudah aktif atau sudah selesai.', 'error');
-
-            return;
-        }
-
-        if ($result === 'full') {
-            $this->notify('Kuota tugas sudah penuh. Tambah kuota dulu sebelum menawar ulang.', 'error');
-
-            return;
-        }
-
-        $volunteer = $assignment->volunteerProfile?->user;
-        $volunteer?->notify(new TaskOfferReceived($task));
-
-        $this->notify('Penawaran dikirim ulang ke '.($volunteer?->name ?? 'relawan').'.');
-    }
-
     public function completeTask(int $taskId): void
     {
         if (! $this->isCoordinator()) {
@@ -551,413 +348,6 @@ class TaskManager extends Component
         $this->detailId = $task->id;
     }
 
-    public function requestCancel(int $taskId): void
-    {
-        if (! $this->isCoordinator()) {
-            return;
-        }
-
-        $task = VolunteerTask::find($taskId);
-
-        if (! $task || $task->status !== 'terbuka') {
-            $this->notify('Hanya tugas yang belum berjalan yang dapat dibatalkan.', 'error');
-
-            return;
-        }
-
-        $this->cancelTaskId = $task->id;
-        $this->cancelTaskTitle = $task->title;
-        $this->cancelReason = '';
-        $this->cancelReasonOther = '';
-        $this->showCancelModal = true;
-        $this->resetValidation();
-    }
-
-    public function dismissCancelModal(): void
-    {
-        $this->showCancelModal = false;
-        $this->cancelTaskId = null;
-        $this->cancelTaskTitle = null;
-        $this->cancelReason = '';
-        $this->cancelReasonOther = '';
-        $this->resetValidation();
-    }
-
-    public function cancelTask(int $taskId): void
-    {
-        if (! $this->isCoordinator()) {
-            return;
-        }
-
-        if ($this->cancelTaskId !== $taskId) {
-            $this->requestCancel($taskId);
-
-            return;
-        }
-
-        $this->validateCancellationReason();
-
-        $task = VolunteerTask::findOrFail($taskId);
-
-        if ($task->status !== 'terbuka') {
-            $this->notify('Tugas yang sudah berjalan atau selesai tidak dapat dibatalkan.', 'error');
-            $this->dismissCancelModal();
-
-            return;
-        }
-
-        $reason = $this->cancelReason === 'lainnya'
-            ? trim($this->cancelReasonOther)
-            : trim($this->cancelReason);
-
-        if ($reason === '') {
-            $this->addError('cancelReason', 'Alasan pembatalan wajib dipilih.');
-
-            return;
-        }
-
-        app(TaskCancellationService::class)->cancel($task, $reason);
-
-        $this->dismissCancelModal();
-        $this->notify("Tugas \"{$task->title}\" dibatalkan. Seluruh penawaran ikut dibatalkan dan relawan menerima notifikasi.");
-        $this->closePanel();
-    }
-
-    public function acceptOffer(int $assignmentId): void
-    {
-        $assignment = $this->ownAssignment($assignmentId);
-
-        if (! $assignment || $assignment->status !== 'ditawarkan') {
-            return;
-        }
-
-        $task = $assignment->volunteerTask;
-
-        $result = app(TaskOfferService::class)->accept($assignment, (int) $this->currentUser()->volunteerProfile?->id);
-
-        if ($result === 'inactive') {
-            $this->notify('Tugas ini sudah dibatalkan atau selesai sehingga tidak dapat diterima.', 'error');
-
-            return;
-        }
-
-        if ($result === 'full') {
-            $this->notify('Kuota tugas sudah terpenuhi. Penawaran ini tidak dapat diterima.', 'error');
-
-            return;
-        }
-
-        if ($result === 'accepted') {
-            $this->notify("Penawaran tugas \"{$assignment->volunteerTask->title}\" diterima.");
-        }
-    }
-
-    public function declineOffer(int $assignmentId): void
-    {
-        $assignment = $this->ownAssignment($assignmentId);
-
-        if (! $assignment || $assignment->status !== 'ditawarkan') {
-            return;
-        }
-
-        $this->resetValidation();
-        $this->declineAssignmentId = $assignment->id;
-        $this->declineTaskTitle = (string) $assignment->volunteerTask?->title;
-        $this->declineReasonOption = '';
-        $this->declineReasonOther = '';
-        $this->showDeclineModal = true;
-    }
-
-    public function dismissDeclineModal(): void
-    {
-        $this->showDeclineModal = false;
-        $this->declineAssignmentId = null;
-        $this->declineTaskTitle = '';
-        $this->declineReasonOption = '';
-        $this->declineReasonOther = '';
-    }
-
-    public function submitDecline(): void
-    {
-        $this->validate([
-            'declineReasonOption' => ['required', 'string'],
-            'declineReasonOther' => ['required_if:declineReasonOption,lainnya', 'nullable', 'string', 'max:200'],
-        ], [
-            'declineReasonOption.required' => 'Alasan penolakan wajib dipilih.',
-            'declineReasonOther.required_if' => 'Alasan penolakan wajib diisi.',
-        ]);
-
-        $assignment = $this->declineAssignmentId ? $this->ownAssignment($this->declineAssignmentId) : null;
-
-        if (! $assignment || $assignment->status !== 'ditawarkan') {
-            $this->dismissDeclineModal();
-            $this->notify('Penawaran ini sudah tidak aktif.', 'error');
-
-            return;
-        }
-
-        $reason = $this->declineReasonOption === 'lainnya'
-            ? trim($this->declineReasonOther)
-            : $this->declineReasonOption;
-
-        $assignment->update(['status' => 'ditolak', 'reject_reason' => $reason]);
-
-        $this->dismissDeclineModal();
-        $this->notify('Penawaran tugas ditolak dengan alasan: '.$reason);
-    }
-
-    public function openReportModal(int $taskId, string $type = 'checkin'): void
-    {
-        $assignment = $this->myAssignmentForTask($taskId);
-
-        if (! $assignment || $assignment->status !== 'diterima') {
-            $this->notify('Laporan hanya dapat dibuat setelah Anda menerima tawaran tugas.', 'error');
-
-            return;
-        }
-
-        $this->resetValidation();
-        $this->showReportModal = true;
-        $this->editingReportId = null;
-        $this->reportTaskId = $taskId;
-        $this->reportType = array_key_exists($type, self::REPORT_TYPES) ? $type : 'progres';
-        $this->reportNote = '';
-        $this->reportLat = '';
-        $this->reportLng = '';
-        $this->reportPhotos = [];
-        $this->reportExistingPhotos = [];
-    }
-
-    public function editReport(int $reportId): void
-    {
-        $report = $this->ownReport($reportId);
-
-        if (! $report) {
-            return;
-        }
-
-        if ($report->isConfirmed()) {
-            $this->notify('Laporan yang sudah dikonfirmasi koordinator tidak dapat diubah.', 'error');
-
-            return;
-        }
-
-        $this->resetValidation();
-        $this->showReportModal = true;
-        $this->editingReportId = $report->id;
-        $this->reportTaskId = $report->assignment?->volunteer_task_id;
-        $this->reportType = $report->type;
-        $this->reportNote = (string) $report->note;
-        $this->reportLat = $report->lat !== null ? (string) $report->lat : '';
-        $this->reportLng = $report->lng !== null ? (string) $report->lng : '';
-        $this->reportPhotos = [];
-        $this->reportExistingPhotos = array_values(array_filter(
-            $report->photoPaths(),
-            fn (string $path) => Storage::disk('public')->exists($path)
-        ));
-    }
-
-    public function removeExistingReportPhoto(string $path): void
-    {
-        $this->reportExistingPhotos = array_values(array_filter(
-            $this->reportExistingPhotos,
-            fn (string $existing) => $existing !== $path
-        ));
-    }
-
-    public function removeNewReportPhoto(int $index): void
-    {
-        if (array_key_exists($index, $this->reportPhotos)) {
-            unset($this->reportPhotos[$index]);
-            $this->reportPhotos = array_values($this->reportPhotos);
-        }
-    }
-
-    public function closeReportModal(): void
-    {
-        $this->showReportModal = false;
-        $this->editingReportId = null;
-        $this->reportTaskId = null;
-        $this->reportNote = '';
-        $this->reportLat = '';
-        $this->reportLng = '';
-        $this->reportPhotos = [];
-        $this->reportExistingPhotos = [];
-        $this->resetValidation();
-    }
-
-    public function saveReport(): void
-    {
-        $assignment = $this->reportTaskId ? $this->myAssignmentForTask($this->reportTaskId) : null;
-
-        if (! $assignment || $assignment->status !== 'diterima') {
-            $this->notify('Laporan hanya dapat dibuat untuk tugas yang sudah Anda terima.', 'error');
-
-            return;
-        }
-
-        $task = $assignment->volunteerTask;
-
-        if (! $task || ! in_array($task->status, ['terbuka', 'berjalan'], true)) {
-            $this->notify('Tugas ini sudah tidak aktif sehingga laporan tidak dapat dikirim.', 'error');
-
-            return;
-        }
-
-        $this->validateReport();
-
-        try {
-            $report = app(TaskReportService::class)->create($assignment, [
-                'type' => $this->reportType,
-                'note' => $this->reportNote,
-                'lat' => $this->reportLat,
-                'lng' => $this->reportLng,
-            ], $this->reportPhotos);
-        } catch (ValidationException $exception) {
-            $this->notify($exception->errors()['report'][0] ?? 'Tugas sudah tidak aktif.', 'error');
-
-            return;
-        }
-
-        $distance = $report->distanceFromTaskMeters();
-        $warning = $this->reportType === 'checkin' && $distance !== null && $distance > 1000;
-
-        $this->closeReportModal();
-
-        if ($warning) {
-            $this->notify('Check-in tersimpan. Perhatian: lokasi Anda sekitar '.GeoDistance::formatMeters($distance).' dari titik tugas (lebih dari 1 km).', 'warning');
-        } else {
-            $this->notify('Laporan '.$report->typeLabel().' berhasil dikirim dan menunggu konfirmasi koordinator.');
-        }
-    }
-
-    public function updateReport(): void
-    {
-        $report = $this->editingReportId ? $this->ownReport($this->editingReportId) : null;
-
-        if (! $report) {
-            $this->notify('Laporan tidak ditemukan.', 'error');
-
-            return;
-        }
-
-        if ($report->isConfirmed()) {
-            $this->notify('Laporan yang sudah dikonfirmasi koordinator tidak dapat diubah.', 'error');
-
-            return;
-        }
-
-        $this->validateReport();
-
-        try {
-            app(TaskReportService::class)->update($report, [
-                'type' => $this->reportType,
-                'note' => $this->reportNote,
-                'lat' => $this->reportLat,
-                'lng' => $this->reportLng,
-            ], $this->reportPhotos, $this->reportExistingPhotos);
-        } catch (ValidationException $exception) {
-            $this->notify($exception->errors()['report'][0] ?? 'Tugas sudah tidak aktif.', 'error');
-
-            return;
-        }
-
-        $report->refresh();
-        $this->closeReportModal();
-        $this->notify('Laporan '.$report->typeLabel().' berhasil diperbarui.');
-    }
-
-    public function requestDeleteReport(int $reportId): void
-    {
-        $report = $this->ownReport($reportId);
-
-        if (! $report) {
-            return;
-        }
-
-        if ($report->isConfirmed()) {
-            $this->notify('Laporan yang sudah dikonfirmasi koordinator tidak dapat dihapus.', 'error');
-
-            return;
-        }
-
-        $this->deletingReportId = $report->id;
-        $this->deletingReportLabel = $report->typeLabel().' · '.$report->created_at?->format('H.i');
-        $this->showDeleteReportModal = true;
-    }
-
-    public function dismissDeleteReportModal(): void
-    {
-        $this->showDeleteReportModal = false;
-        $this->deletingReportId = null;
-        $this->deletingReportLabel = '';
-    }
-
-    public function confirmDeleteReport(): void
-    {
-        if (! $this->deletingReportId) {
-            return;
-        }
-
-        $this->deleteReport($this->deletingReportId);
-        $this->dismissDeleteReportModal();
-    }
-
-    public function deleteReport(int $reportId): void
-    {
-        $report = $this->ownReport($reportId);
-
-        if (! $report) {
-            return;
-        }
-
-        if ($report->isConfirmed()) {
-            $this->notify('Laporan yang sudah dikonfirmasi koordinator tidak dapat dihapus.', 'error');
-
-            return;
-        }
-
-        try {
-            app(TaskReportService::class)->delete($report);
-        } catch (ValidationException $exception) {
-            $this->notify($exception->errors()['report'][0] ?? 'Tugas sudah tidak aktif.', 'error');
-
-            return;
-        }
-
-        $this->notify('Laporan '.$report->typeLabel().' berhasil dihapus.');
-    }
-
-    public function confirmReport(int $reportId): void
-    {
-        if (! $this->isCoordinator()) {
-            return;
-        }
-
-        $report = TaskReport::find($reportId);
-
-        if (! $report) {
-            return;
-        }
-
-        if ($report->isConfirmed()) {
-            $this->notify('Laporan ini sudah dikonfirmasi.', 'error');
-
-            return;
-        }
-
-        $task = app(TaskReportService::class)->confirm($report, $this->currentUser());
-
-        if ($task) {
-            $this->detailId = $task->id;
-            $this->notify("Laporan {$report->typeLabel()} dikonfirmasi. Seluruh relawan sudah menyelesaikan tugas, status tugas \"{$task->title}\" menjadi Selesai.");
-
-            return;
-        }
-
-        $this->notify('Laporan '.$report->typeLabel().' dikonfirmasi.');
-    }
-
     /**
      * @return array<string, mixed>
      */
@@ -993,59 +383,6 @@ class TaskManager extends Component
         ]);
     }
 
-    private function validateCancellationReason(): void
-    {
-        $this->validate([
-            'cancelReason' => ['required', 'string', 'in:'.implode(',', self::CANCEL_REASONS).',lainnya'],
-            'cancelReasonOther' => ['nullable', 'string', 'min:5', 'max:200', 'required_if:cancelReason,lainnya'],
-        ], [
-            'cancelReason.required' => 'Alasan pembatalan wajib dipilih.',
-            'cancelReason.in' => 'Alasan pembatalan tidak valid.',
-            'cancelReasonOther.required_if' => 'Tulis alasan pembatalan lainnya.',
-            'cancelReasonOther.min' => 'Alasan pembatalan minimal 5 karakter.',
-            'cancelReasonOther.max' => 'Alasan pembatalan maksimal 200 karakter.',
-        ]);
-    }
-
-    private function validateReport(): void
-    {
-        $this->reportLat = $this->reportLat === '' ? null : $this->reportLat;
-        $this->reportLng = $this->reportLng === '' ? null : $this->reportLng;
-
-        $remainingSlots = max(0, 3 - count($this->reportExistingPhotos));
-
-        $rules = [
-            'reportType' => ['required', Rule::in(array_keys(self::REPORT_TYPES))],
-            'reportNote' => [in_array($this->reportType, ['progres', 'selesai'], true) ? 'required' : 'nullable', 'string', 'max:1000'],
-            'reportLat' => ['nullable', 'numeric', 'between:-90,90'],
-            'reportLng' => ['nullable', 'numeric', 'between:-180,180'],
-            'reportPhotos' => ['array', 'max:'.$remainingSlots],
-            'reportPhotos.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
-        ];
-
-        $this->validate($rules, [
-            'reportType.required' => 'Jenis laporan wajib dipilih.',
-            'reportNote.required' => 'Catatan laporan wajib diisi untuk progres atau selesai.',
-            'reportPhotos.max' => 'Foto maksimal 3.',
-            'reportPhotos.*.image' => 'Foto harus berupa gambar.',
-            'reportPhotos.*.max' => 'Ukuran setiap foto maksimal 2 MB.',
-        ]);
-    }
-
-    private function ownReport(int $reportId): ?TaskReport
-    {
-        $profileId = $this->currentUser()->volunteerProfile?->id;
-
-        if (! $profileId) {
-            return null;
-        }
-
-        return TaskReport::with('assignment.volunteerTask')
-            ->where('id', $reportId)
-            ->whereHas('assignment', fn ($query) => $query->where('volunteer_profile_id', $profileId))
-            ->first();
-    }
-
     private function myAssignmentForTask(int $taskId): ?TaskAssignment
     {
         $profileId = $this->currentUser()->volunteerProfile?->id;
@@ -1060,20 +397,7 @@ class TaskManager extends Component
             ->first();
     }
 
-    private function ownAssignment(int $assignmentId): ?TaskAssignment
-    {
-        $profileId = $this->currentUser()->volunteerProfile?->id;
-
-        if (! $profileId) {
-            return null;
-        }
-
-        return TaskAssignment::where('id', $assignmentId)
-            ->where('volunteer_profile_id', $profileId)
-            ->first();
-    }
-
-    public function tasks()
+    public function tasks(): Collection
     {
         $query = DB::table('volunteer_tasks')
             ->leftJoin('skills', 'volunteer_tasks.skill_id', '=', 'skills.id')
@@ -1153,79 +477,6 @@ class TaskManager extends Component
         ];
     }
 
-    /**
-     * Linimasa laporan pelaksanaan. Relawan hanya melihat laporannya sendiri,
-     * koordinator melihat seluruh laporan relawan pada tugas tersebut.
-     *
-     * @return Collection<int, TaskReport>
-     */
-    public function taskReports(int $taskId)
-    {
-        $profileId = $this->isCoordinator() ? null : ($this->currentUser()->volunteerProfile?->id ?? 0);
-
-        return app(TaskReportService::class)->timeline($taskId, $profileId);
-    }
-
-    public function reportDistanceMeters(): ?float
-    {
-        if (! $this->reportTaskId || ! is_numeric($this->reportLat) || ! is_numeric($this->reportLng)) {
-            return null;
-        }
-
-        $task = VolunteerTask::find($this->reportTaskId);
-
-        if (! $task || $task->lat === null || $task->lng === null) {
-            return null;
-        }
-
-        return GeoDistance::meters(
-            (float) $this->reportLat,
-            (float) $this->reportLng,
-            (float) $task->lat,
-            (float) $task->lng,
-        );
-    }
-
-    public function recommendations(): array
-    {
-        if (! $this->skillId || ! $this->isCoordinator()) {
-            return [];
-        }
-
-        return app(VolunteerRecommendationService::class)->candidates(
-            (int) $this->skillId,
-            $this->startAt ? Carbon::parse($this->startAt) : null,
-            $this->endAt ? Carbon::parse($this->endAt) : null,
-            is_numeric($this->lat) ? (float) $this->lat : null,
-            is_numeric($this->lng) ? (float) $this->lng : null,
-            $this->selectedProfiles,
-            $this->editingId,
-        );
-    }
-
-    public function offersForDetail(): array
-    {
-        if (! $this->detailId) {
-            return [];
-        }
-
-        return app(TaskOfferService::class)->offersFor((int) $this->detailId);
-    }
-
-    public function myOfferStatus(int $taskId): ?string
-    {
-        $profileId = $this->currentUser()->volunteerProfile?->id;
-
-        if (! $profileId) {
-            return null;
-        }
-
-        return DB::table('task_assignments')
-            ->where('volunteer_task_id', $taskId)
-            ->where('volunteer_profile_id', $profileId)
-            ->value('status');
-    }
-
     public function notify(string $message, string $type = 'success'): void
     {
         $this->notification = $message;
@@ -1237,7 +488,7 @@ class TaskManager extends Component
         $this->notification = null;
     }
 
-    public function render()
+    public function render(): View
     {
         $detailTask = $this->detailId ? VolunteerTask::find($this->detailId) : null;
         $profileId = $this->currentUser()->volunteerProfile?->id;
