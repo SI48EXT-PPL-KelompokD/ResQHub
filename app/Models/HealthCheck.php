@@ -165,4 +165,28 @@ class HealthCheck extends Model
             $q->whereIn('shelter_id', $shelterIds);
         });
     }
+
+    /**
+     * Snapshot nilai kolom yang dapat dikoreksi dalam bentuk string agar perbandingan konsisten.
+     *
+     * @return array<string, string|null>
+     */
+    public function snapshot(): array
+    {
+        return [
+            'complaint' => $this->complaint,
+            'temperature' => $this->temperature !== null ? number_format((float) $this->temperature, 1, '.', '') : null,
+            'blood_pressure' => $this->blood_pressure,
+            'pulse' => $this->pulse !== null ? (string) $this->pulse : null,
+            'triage' => $this->triage,
+            'action' => $this->action,
+            'checked_at' => $this->checked_at?->format('Y-m-d H:i:s'),
+        ];
+    }
+
+    public function scopeUnreferredCritical(Builder $query): Builder
+    {
+        return $query->where('triage', 'merah')
+            ->whereDoesntHave('referrals', fn (Builder $referrals): Builder => $referrals->notCancelled());
+    }
 }

@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Models\ActivityLog;
 use App\Models\HealthCheck;
-use App\Models\MedicalReferral;
 use App\Models\Refugee;
 use App\Models\Shelter;
 use App\Models\User;
@@ -166,10 +165,7 @@ class HealthCheckService
         $payload['checked_at'] ??= now();
 
         $check = DB::transaction(function () use ($user, $refugee, $payload) {
-            $check = HealthCheck::create(array_merge($payload, [
-                'refugee_id' => $refugee->id,
-                'nakes_id' => $user->id,
-            ]));
+            $check = $refugee->healthChecks()->create([...$payload, 'nakes_id' => $user->id]);
 
             ActivityLog::record($user->id, $check, 'created_health_check', [
                 'refugee_id' => $refugee->id,
@@ -210,15 +206,15 @@ class HealthCheckService
         $wasCritical = $check->isCritical();
 
         $updated = DB::transaction(function () use ($user, $check, $payload) {
-            $before = $this->snapshot($check);
+            $before = $check->snapshot();
             $check->fill($payload);
 
+            $after = $check->snapshot();
             $changes = [];
             foreach (self::EDITABLE_FIELDS as $field) {
                 if ($check->isDirty($field)) {
-                    $after = $this->snapshot($check)[$field];
-                    if ($before[$field] !== $after) {
-                        $changes[$field] = ['old' => $before[$field], 'new' => $after];
+                    if ($before[$field] !== $after[$field]) {
+                        $changes[$field] = ['old' => $before[$field], 'new' => $after[$field]];
                     }
                 }
             }
@@ -331,11 +327,8 @@ class HealthCheckService
 
         $unreferredMerah = HealthCheck::query()
             ->whereDate('checked_at', $day->toDateString())
-            ->where('triage', 'merah')
+            ->unreferredCritical()
             ->forShelters($shelters->pluck('id')->map(fn ($id) => (int) $id)->all())
-            ->whereDoesntHave('referrals', function (Builder $query) {
-                $query->where('status', '!=', MedicalReferral::STATUS_DIBATALKAN);
-            })
             ->count();
 
         return [
@@ -396,24 +389,6 @@ class HealthCheckService
         }
 
         return $payload;
-    }
-
-    /**
-     * Snapshot nilai kolom yang dapat dikoreksi dalam bentuk string agar perbandingan konsisten.
-     *
-     * @return array<string, string|null>
-     */
-    protected function snapshot(HealthCheck $check): array
-    {
-        return [
-            'complaint' => $check->complaint,
-            'temperature' => $check->temperature !== null ? number_format((float) $check->temperature, 1, '.', '') : null,
-            'blood_pressure' => $check->blood_pressure,
-            'pulse' => $check->pulse !== null ? (string) $check->pulse : null,
-            'triage' => $check->triage,
-            'action' => $check->action,
-            'checked_at' => $check->checked_at?->format('Y-m-d H:i:s'),
-        ];
     }
 
     protected function applyShelterScope(User $user, Builder $query, int|string|null $shelterId): void
