@@ -146,7 +146,7 @@
                     </div>
                     <input 
                         type="text" 
-                        wire:model.live.debounce.300ms="search"
+                        wire:model.live.debounce.300ms="filters.search"
                         placeholder="Cari nama kepala keluarga, kelompok, barang, atau paket..." 
                         class="w-full pl-9 pr-4 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-slate-800 placeholder-slate-400"
                     />
@@ -157,7 +157,7 @@
             <div>
                 <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">Posko</label>
                 <select 
-                    wire:model.live="shelterFilter"
+                    wire:model.live="filters.shelter"
                     class="w-full py-2 px-3 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-slate-800"
                 >
                     <option value="">Semua Posko</option>
@@ -171,7 +171,7 @@
             <div>
                 <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">Barang Katalog</label>
                 <select 
-                    wire:model.live="itemFilter"
+                    wire:model.live="filters.item"
                     class="w-full py-2 px-3 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-slate-800"
                 >
                     <option value="">Semua Barang</option>
@@ -187,7 +187,7 @@
             <div>
                 <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">Tipe Penerima</label>
                 <select 
-                    wire:model.live="recipientFilter"
+                    wire:model.live="filters.recipient"
                     class="w-full py-2 px-3 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-slate-800"
                 >
                     <option value="">Semua Penerima</option>
@@ -200,7 +200,7 @@
             <div>
                 <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">Status</label>
                 <select 
-                    wire:model.live="statusFilter"
+                    wire:model.live="filters.status"
                     class="w-full py-2 px-3 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-slate-800"
                 >
                     <option value="all">Semua Status</option>
@@ -214,7 +214,7 @@
                 <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">Tanggal Mulai</label>
                 <input 
                     type="date" 
-                    wire:model.live="startDate"
+                    wire:model.live="filters.start_date"
                     class="w-full py-2 px-3 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-slate-800"
                 />
             </div>
@@ -224,7 +224,7 @@
                 <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">Tanggal Akhir</label>
                 <input 
                     type="date" 
-                    wire:model.live="endDate"
+                    wire:model.live="filters.end_date"
                     class="w-full py-2 px-3 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-slate-800"
                 />
             </div>
@@ -441,9 +441,9 @@
     </div>
 
     <!-- MODAL 1: Catat Penyaluran Bantuan (Tambah) -->
-    @if ($showCreateModal)
+    @if ($activeModal === 'create')
         <div class="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
-            <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity" wire:click="closeCreateModal"></div>
+            <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity" wire:click="closeModal"></div>
 
             <div class="relative bg-white rounded-3xl max-w-xl w-full p-6 sm:p-8 shadow-2xl border border-slate-100 z-10 my-8">
                 <form wire:submit.prevent="saveDistribution">
@@ -459,7 +459,7 @@
                                 <p class="text-xs text-slate-500">Salurkan barang satuan atau paket bantuan dari stok posko.</p>
                             </div>
                         </div>
-                        <button type="button" wire:click="closeCreateModal" class="text-slate-400 hover:text-slate-600 p-1">
+                        <button type="button" wire:click="closeModal" class="text-slate-400 hover:text-slate-600 p-1">
                             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
                             </svg>
@@ -491,7 +491,7 @@
                                 Posko Asal Stok <span class="text-rose-500">*</span>
                             </label>
                             <select 
-                                wire:model.live="shelterId"
+                                wire:model.live="createForm.shelter_id"
                                 class="w-full py-2 px-3 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-slate-800"
                             >
                                 <option value="">-- Pilih Posko --</option>
@@ -499,7 +499,7 @@
                                     <option value="{{ $shelter->id }}">{{ $shelter->name }}</option>
                                 @endforeach
                             </select>
-                            @error('shelterId') <p class="text-xs text-rose-500 mt-1">{{ $message }}</p> @enderror
+                            @error('createForm.shelter_id') <p class="text-xs text-rose-500 mt-1">{{ $message }}</p> @enderror
                         </div>
 
                         <!-- Jenis Penyaluran: Barang Satuan vs Paket Bantuan (PBI-12) -->
@@ -510,15 +510,15 @@
                             <div class="grid grid-cols-2 gap-2">
                                 <button 
                                     type="button" 
-                                    wire:click="$set('distributionType', 'item')"
-                                    class="py-2 px-3 rounded-xl text-xs font-semibold border transition cursor-pointer {{ $distributionType === 'item' ? 'bg-blue-50 border-blue-600 text-blue-700' : 'bg-white border-slate-300 text-slate-600 hover:bg-slate-50' }}"
+                                    wire:click="$set('createForm.distribution_type', 'item')"
+                                    class="py-2 px-3 rounded-xl text-xs font-semibold border transition cursor-pointer {{ $createForm['distribution_type'] === 'item' ? 'bg-blue-50 border-blue-600 text-blue-700' : 'bg-white border-slate-300 text-slate-600 hover:bg-slate-50' }}"
                                 >
                                     Barang Satuan
                                 </button>
                                 <button 
                                     type="button" 
-                                    wire:click="$set('distributionType', 'package')"
-                                    class="py-2 px-3 rounded-xl text-xs font-semibold border transition cursor-pointer {{ $distributionType === 'package' ? 'bg-indigo-50 border-indigo-600 text-indigo-700' : 'bg-white border-slate-300 text-slate-600 hover:bg-slate-50' }}"
+                                    wire:click="$set('createForm.distribution_type', 'package')"
+                                    class="py-2 px-3 rounded-xl text-xs font-semibold border transition cursor-pointer {{ $createForm['distribution_type'] === 'package' ? 'bg-indigo-50 border-indigo-600 text-indigo-700' : 'bg-white border-slate-300 text-slate-600 hover:bg-slate-50' }}"
                                 >
                                     Paket Bantuan (PBI-12)
                                 </button>
@@ -526,13 +526,13 @@
                         </div>
 
                         <!-- Pilih Barang atau Paket -->
-                        @if ($distributionType === 'item')
+                        @if ($createForm['distribution_type'] === 'item')
                             <div>
                                 <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
                                     Barang dari Stok Posko <span class="text-rose-500">*</span>
                                 </label>
                                 <select 
-                                    wire:model.live="itemId"
+                                    wire:model.live="createForm.item_id"
                                     class="w-full py-2 px-3 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-slate-800"
                                 >
                                     <option value="">-- Pilih Barang Tersedia --</option>
@@ -542,7 +542,7 @@
                                         </option>
                                     @endforeach
                                 </select>
-                                @error('itemId') <p class="text-xs text-rose-500 mt-1">{{ $message }}</p> @enderror
+                                @error('createForm.item_id') <p class="text-xs text-rose-500 mt-1">{{ $message }}</p> @enderror
                             </div>
                         @else
                             <div>
@@ -550,7 +550,7 @@
                                     Paket Bantuan Standar <span class="text-rose-500">*</span>
                                 </label>
                                 <select 
-                                    wire:model.live="aidPackageId"
+                                    wire:model.live="createForm.aid_package_id"
                                     class="w-full py-2 px-3 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-slate-800"
                                 >
                                     <option value="">-- Pilih Paket Bantuan --</option>
@@ -558,14 +558,14 @@
                                         <option value="{{ $pkg->id }}">{{ $pkg->name }} (Target: {{ $pkg->target_label }})</option>
                                     @endforeach
                                 </select>
-                                @error('aidPackageId') <p class="text-xs text-rose-500 mt-1">{{ $message }}</p> @enderror
+                                @error('createForm.aid_package_id') <p class="text-xs text-rose-500 mt-1">{{ $message }}</p> @enderror
 
                                 @if ($selectedPackagePreview)
                                     <div class="mt-2 p-3 bg-indigo-50/60 border border-indigo-200/80 rounded-xl text-xs space-y-1">
-                                        <p class="font-bold text-indigo-900">Komposisi Paket (×{{ max(1, (int) $quantity) }} paket):</p>
+                                        <p class="font-bold text-indigo-900">Komposisi Paket (×{{ max(1, (int) $createForm['quantity']) }} paket):</p>
                                         @foreach ($selectedPackagePreview->packageItems as $pi)
                                             @php
-                                                $needed = $pi->quantity * max(1, (int) $quantity);
+                                                $needed = $pi->quantity * max(1, (int) $createForm['quantity']);
                                                 $avail = $stockByItemId[$pi->item_id] ?? 0;
                                                 $enough = $avail >= $needed;
                                             @endphp
@@ -585,15 +585,15 @@
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div>
                                 <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
-                                    Jumlah {{ $distributionType === 'package' ? 'Paket' : 'Disalurkan' }} <span class="text-rose-500">*</span>
+                                    Jumlah {{ $createForm['distribution_type'] === 'package' ? 'Paket' : 'Disalurkan' }} <span class="text-rose-500">*</span>
                                 </label>
                                 <input 
                                     type="number" 
                                     min="1"
-                                    wire:model.live="quantity"
+                                    wire:model.live="createForm.quantity"
                                     class="w-full py-2 px-3 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-slate-800"
                                 />
-                                @error('quantity') <p class="text-xs text-rose-500 mt-1">{{ $message }}</p> @enderror
+                                @error('createForm.quantity') <p class="text-xs text-rose-500 mt-1">{{ $message }}</p> @enderror
                             </div>
 
                             <div>
@@ -602,10 +602,10 @@
                                 </label>
                                 <input 
                                     type="datetime-local" 
-                                    wire:model.live="distributedAt"
+                                    wire:model.live="createForm.distributed_at"
                                     class="w-full py-2 px-3 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-slate-800"
                                 />
-                                @error('distributedAt') <p class="text-xs text-rose-500 mt-1">{{ $message }}</p> @enderror
+                                @error('createForm.distributed_at') <p class="text-xs text-rose-500 mt-1">{{ $message }}</p> @enderror
                             </div>
                         </div>
 
@@ -617,23 +617,23 @@
                             <div class="grid grid-cols-2 gap-2 mb-2.5">
                                 <button 
                                     type="button" 
-                                    wire:click="$set('recipientType', 'refugee')"
-                                    class="py-2 px-3 rounded-xl text-xs font-semibold border transition cursor-pointer {{ $recipientType === 'refugee' ? 'bg-sky-50 border-sky-600 text-sky-700' : 'bg-white border-slate-300 text-slate-600 hover:bg-slate-50' }}"
+                                    wire:click="$set('createForm.recipient_type', 'refugee')"
+                                    class="py-2 px-3 rounded-xl text-xs font-semibold border transition cursor-pointer {{ $createForm['recipient_type'] === 'refugee' ? 'bg-sky-50 border-sky-600 text-sky-700' : 'bg-white border-slate-300 text-slate-600 hover:bg-slate-50' }}"
                                 >
                                     Kepala Keluarga Terdaftar
                                 </button>
                                 <button 
                                     type="button" 
-                                    wire:click="$set('recipientType', 'group')"
-                                    class="py-2 px-3 rounded-xl text-xs font-semibold border transition cursor-pointer {{ $recipientType === 'group' ? 'bg-purple-50 border-purple-600 text-purple-700' : 'bg-white border-slate-300 text-slate-600 hover:bg-slate-50' }}"
+                                    wire:click="$set('createForm.recipient_type', 'group')"
+                                    class="py-2 px-3 rounded-xl text-xs font-semibold border transition cursor-pointer {{ $createForm['recipient_type'] === 'group' ? 'bg-purple-50 border-purple-600 text-purple-700' : 'bg-white border-slate-300 text-slate-600 hover:bg-slate-50' }}"
                                 >
                                     Kelompok / Fasilitas Posko
                                 </button>
                             </div>
 
-                            @if ($recipientType === 'refugee')
+                            @if ($createForm['recipient_type'] === 'refugee')
                                 <select 
-                                    wire:model.live="refugeeId"
+                                    wire:model.live="createForm.refugee_id"
                                     class="w-full py-2 px-3 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-slate-800 mb-2"
                                 >
                                     <option value="">-- Pilih Kepala Keluarga di Posko --</option>
@@ -643,23 +643,23 @@
                                         </option>
                                     @endforeach
                                 </select>
-                                @error('refugeeId') <p class="text-xs text-rose-500 mb-2">{{ $message }}</p> @enderror
+                                @error('createForm.refugee_id') <p class="text-xs text-rose-500 mb-2">{{ $message }}</p> @enderror
 
                                 <input 
                                     type="text" 
-                                    wire:model="recipientNote"
+                                    wire:model="createForm.recipient_note"
                                     placeholder="Catatan tambahan opsional (misal: Tenda A2 / prioritas balita)"
                                     class="w-full py-2 px-3 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-slate-800 placeholder-slate-400"
                                 />
-                                @error('recipientNote') <p class="text-xs text-rose-500 mt-1">{{ $message }}</p> @enderror
+                                @error('createForm.recipient_note') <p class="text-xs text-rose-500 mt-1">{{ $message }}</p> @enderror
                             @else
                                 <input 
                                     type="text" 
-                                    wire:model="recipientNote"
+                                    wire:model="createForm.recipient_note"
                                     placeholder="Contoh: Dapur Umum Posko Baleendah / Kelompok Lansia Blok B"
                                     class="w-full py-2 px-3 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-slate-800 placeholder-slate-400"
                                 />
-                                @error('recipientNote') <p class="text-xs text-rose-500 mt-1">{{ $message }}</p> @enderror
+                                @error('createForm.recipient_note') <p class="text-xs text-rose-500 mt-1">{{ $message }}</p> @enderror
                             @endif
                         </div>
 
@@ -681,7 +681,7 @@
                     <div class="mt-6 pt-4 flex items-center justify-end space-x-3 border-t border-slate-100">
                         <button 
                             type="button" 
-                            wire:click="closeCreateModal"
+                            wire:click="closeModal"
                             class="px-4 py-2 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-semibold rounded-xl transition"
                         >
                             Batal
@@ -699,9 +699,10 @@
     @endif
 
     <!-- MODAL 2: Detail Penyaluran & Mutasi Stok Terkait (Lihat) -->
-    @if ($showDetailModal && $detailDistribution)
+    @if ($activeModal === 'detail' && $activeDistribution)
+        @php $detailDistribution = $activeDistribution; @endphp
         <div class="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
-            <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity" wire:click="closeDetailModal"></div>
+            <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity" wire:click="closeModal"></div>
 
             <div class="relative bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl border border-slate-100 z-10 my-8">
                 <div class="flex items-center justify-between pb-4 border-b border-slate-100">
@@ -717,7 +718,7 @@
                             <p class="text-xs text-slate-500">{{ $detailDistribution->distributed_at?->translatedFormat('d M Y, H:i') }}</p>
                         </div>
                     </div>
-                    <button type="button" wire:click="closeDetailModal" class="text-slate-400 hover:text-slate-600 p-1">
+                    <button type="button" wire:click="closeModal" class="text-slate-400 hover:text-slate-600 p-1">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
                         </svg>
@@ -822,7 +823,7 @@
                 <div class="mt-6 pt-4 border-t border-slate-100 text-right">
                     <button 
                         type="button" 
-                        wire:click="closeDetailModal"
+                        wire:click="closeModal"
                         class="px-4 py-2 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-semibold rounded-xl transition"
                     >
                         Tutup
@@ -833,9 +834,10 @@
     @endif
 
     <!-- MODAL 3: Koreksi Penyaluran (Ubah pada hari yang sama) -->
-    @if ($showEditModal && $editDistribution)
+    @if ($activeModal === 'edit' && $activeDistribution)
+        @php $editDistribution = $activeDistribution; @endphp
         <div class="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
-            <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity" wire:click="closeEditModal"></div>
+            <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity" wire:click="closeModal"></div>
 
             <div class="relative bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-slate-100 z-10 my-8">
                 <form wire:submit.prevent="updateDistribution">
@@ -851,7 +853,7 @@
                                 <p class="text-xs text-slate-500">{{ $editDistribution->aidPackage?->name ?? $editDistribution->item?->name }}</p>
                             </div>
                         </div>
-                        <button type="button" wire:click="closeEditModal" class="text-slate-400 hover:text-slate-600 p-1">
+                        <button type="button" wire:click="closeModal" class="text-slate-400 hover:text-slate-600 p-1">
                             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
                             </svg>
@@ -876,10 +878,10 @@
                             <input 
                                 type="number" 
                                 min="1"
-                                wire:model="editQuantity"
+                                wire:model="editForm.quantity"
                                 class="w-full py-2 px-3 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-amber-500 focus:border-amber-500 text-slate-800"
                             />
-                            @error('editQuantity') <p class="text-xs text-rose-500 mt-1">{{ $message }}</p> @enderror
+                            @error('editForm.quantity') <p class="text-xs text-rose-500 mt-1">{{ $message }}</p> @enderror
                         </div>
 
                         <div>
@@ -887,23 +889,23 @@
                             <div class="grid grid-cols-2 gap-2 mb-2">
                                 <button 
                                     type="button" 
-                                    wire:click="$set('editRecipientType', 'refugee')"
-                                    class="py-1.5 px-2.5 rounded-xl text-xs font-semibold border transition cursor-pointer {{ $editRecipientType === 'refugee' ? 'bg-sky-50 border-sky-600 text-sky-700' : 'bg-white border-slate-300 text-slate-600' }}"
+                                    wire:click="$set('editForm.recipient_type', 'refugee')"
+                                    class="py-1.5 px-2.5 rounded-xl text-xs font-semibold border transition cursor-pointer {{ $editForm['recipient_type'] === 'refugee' ? 'bg-sky-50 border-sky-600 text-sky-700' : 'bg-white border-slate-300 text-slate-600' }}"
                                 >
                                     Kepala Keluarga
                                 </button>
                                 <button 
                                     type="button" 
-                                    wire:click="$set('editRecipientType', 'group')"
-                                    class="py-1.5 px-2.5 rounded-xl text-xs font-semibold border transition cursor-pointer {{ $editRecipientType === 'group' ? 'bg-purple-50 border-purple-600 text-purple-700' : 'bg-white border-slate-300 text-slate-600' }}"
+                                    wire:click="$set('editForm.recipient_type', 'group')"
+                                    class="py-1.5 px-2.5 rounded-xl text-xs font-semibold border transition cursor-pointer {{ $editForm['recipient_type'] === 'group' ? 'bg-purple-50 border-purple-600 text-purple-700' : 'bg-white border-slate-300 text-slate-600' }}"
                                 >
                                     Kelompok
                                 </button>
                             </div>
 
-                            @if ($editRecipientType === 'refugee')
+                            @if ($editForm['recipient_type'] === 'refugee')
                                 <select 
-                                    wire:model.live="editRefugeeId"
+                                    wire:model.live="editForm.refugee_id"
                                     class="w-full py-2 px-3 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-amber-500 focus:border-amber-500 text-slate-800 mb-2"
                                 >
                                     <option value="">-- Pilih Kepala Keluarga --</option>
@@ -911,23 +913,23 @@
                                         <option value="{{ $ref->id }}">{{ $ref->head_name }} ({{ $ref->members }} jiwa)</option>
                                     @endforeach
                                 </select>
-                                @error('editRefugeeId') <p class="text-xs text-rose-500 mb-2">{{ $message }}</p> @enderror
+                                @error('editForm.refugee_id') <p class="text-xs text-rose-500 mb-2">{{ $message }}</p> @enderror
                             @endif
 
                             <input 
                                 type="text" 
-                                wire:model="editRecipientNote"
-                                placeholder="{{ $editRecipientType === 'group' ? 'Keterangan kelompok penerima (wajib)' : 'Catatan tambahan (opsional)' }}"
+                                wire:model="editForm.recipient_note"
+                                placeholder="{{ $editForm['recipient_type'] === 'group' ? 'Keterangan kelompok penerima (wajib)' : 'Catatan tambahan (opsional)' }}"
                                 class="w-full py-2 px-3 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-amber-500 focus:border-amber-500 text-slate-800"
                             />
-                            @error('editRecipientNote') <p class="text-xs text-rose-500 mt-1">{{ $message }}</p> @enderror
+                            @error('editForm.recipient_note') <p class="text-xs text-rose-500 mt-1">{{ $message }}</p> @enderror
                         </div>
 
                         <div>
                             <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">Alasan Koreksi</label>
                             <input 
                                 type="text" 
-                                wire:model="editReason"
+                                wire:model="editForm.reason"
                                 placeholder="Contoh: Koreksi jumlah dus yang diserahkan"
                                 class="w-full py-2 px-3 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-amber-500 focus:border-amber-500 text-slate-800"
                             />
@@ -948,7 +950,7 @@
                     <div class="mt-6 pt-4 flex items-center justify-end space-x-3 border-t border-slate-100">
                         <button 
                             type="button" 
-                            wire:click="closeEditModal"
+                            wire:click="closeModal"
                             class="px-4 py-2 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-semibold rounded-xl transition"
                         >
                             Batal
@@ -966,9 +968,10 @@
     @endif
 
     <!-- MODAL 4: Pembatalan Penyaluran (Hapus pada hari yang sama) -->
-    @if ($showCancelModal && $cancelDistribution)
+    @if ($activeModal === 'cancel' && $activeDistribution)
+        @php $cancelDistribution = $activeDistribution; @endphp
         <div class="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
-            <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity" wire:click="closeCancelModal"></div>
+            <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity" wire:click="closeModal"></div>
 
             <div class="relative bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-slate-100 z-10 my-8">
                 <form wire:submit.prevent="confirmCancel">
@@ -1007,7 +1010,7 @@
                     <div class="mt-6 pt-4 flex items-center justify-end space-x-3 border-t border-slate-100">
                         <button 
                             type="button" 
-                            wire:click="closeCancelModal"
+                            wire:click="closeModal"
                             class="px-4 py-2 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-semibold rounded-xl transition"
                         >
                             Batal
