@@ -379,12 +379,12 @@ class DistributionManagementTest extends TestCase
         Livewire::actingAs($this->coordinator)
             ->test(DistributionManagement::class)
             ->call('openCreateModal')
-            ->set('shelterId', $this->shelter->id)
-            ->set('distributionType', 'item')
-            ->set('itemId', $this->riceItem->id)
-            ->set('quantity', 5)
-            ->set('recipientType', 'refugee')
-            ->set('refugeeId', $this->refugeeA->id)
+            ->set('createForm.shelter_id', $this->shelter->id)
+            ->set('createForm.distribution_type', 'item')
+            ->set('createForm.item_id', $this->riceItem->id)
+            ->set('createForm.quantity', 5)
+            ->set('createForm.recipient_type', 'refugee')
+            ->set('createForm.refugee_id', $this->refugeeA->id)
             ->call('saveDistribution')
             ->assertHasNoErrors();
 
@@ -394,17 +394,17 @@ class DistributionManagementTest extends TestCase
         $component = Livewire::actingAs($this->coordinator)
             ->test(DistributionManagement::class)
             ->call('openCreateModal')
-            ->set('shelterId', $this->shelter->id)
-            ->set('distributionType', 'item')
-            ->set('itemId', $this->riceItem->id)
-            ->set('recipientType', 'refugee')
-            ->set('refugeeId', $this->refugeeA->id);
+            ->set('createForm.shelter_id', $this->shelter->id)
+            ->set('createForm.distribution_type', 'item')
+            ->set('createForm.item_id', $this->riceItem->id)
+            ->set('createForm.recipient_type', 'refugee')
+            ->set('createForm.refugee_id', $this->refugeeA->id);
 
         $this->assertNotEmpty($component->get('duplicateWarnings'));
         $component->assertSee('Keluarga ini sudah menerima barang yang sama hari ini');
 
         // Jika tetap dilanjutkan, daftar riwayat menampilkan badge peringatan Ganda Hari Ini
-        $component->set('quantity', 3)
+        $component->set('createForm.quantity', 3)
             ->call('saveDistribution')
             ->assertHasNoErrors()
             ->assertSee('Ganda Hari Ini');
@@ -438,22 +438,22 @@ class DistributionManagementTest extends TestCase
         // Filter barang = beras -> hanya Ahmad Fauzi
         Livewire::actingAs($this->coordinator)
             ->test(DistributionManagement::class)
-            ->set('itemFilter', (string) $this->riceItem->id)
+            ->set('filters.item', (string) $this->riceItem->id)
             ->assertSee('Ahmad Fauzi')
             ->assertDontSee('Dapur Umum Sektor 1');
 
         // Filter tanggal hari ini -> hanya Ahmad Fauzi
         Livewire::actingAs($this->coordinator)
             ->test(DistributionManagement::class)
-            ->set('startDate', today()->toDateString())
-            ->set('endDate', today()->toDateString())
+            ->set('filters.start_date', today()->toDateString())
+            ->set('filters.end_date', today()->toDateString())
             ->assertSee('Ahmad Fauzi')
             ->assertDontSee('Dapur Umum Sektor 1');
 
         // Filter penerima kelompok -> hanya Dapur Umum Sektor 1
         Livewire::actingAs($this->coordinator)
             ->test(DistributionManagement::class)
-            ->set('recipientFilter', 'group')
+            ->set('filters.recipient', 'group')
             ->assertSee('Dapur Umum Sektor 1')
             ->assertDontSee('Ahmad Fauzi');
     }
@@ -483,9 +483,9 @@ class DistributionManagementTest extends TestCase
         Livewire::actingAs($this->coordinator)
             ->test(DistributionManagement::class)
             ->call('openEditModal', $dist->id)
-            ->set('editQuantity', 6)
-            ->set('editRefugeeId', $this->refugeeB->id)
-            ->set('editReason', 'Salah tulis jumlah dus')
+            ->set('editForm.quantity', 6)
+            ->set('editForm.refugee_id', $this->refugeeB->id)
+            ->set('editForm.reason', 'Salah tulis jumlah dus')
             ->call('updateDistribution')
             ->assertHasNoErrors();
 
@@ -634,13 +634,13 @@ class DistributionManagementTest extends TestCase
         // Koordinator lain mencoba mencatat penyaluran di posko Budi
         Livewire::actingAs($this->otherCoordinator)
             ->test(DistributionManagement::class)
-            ->set('shelterId', $this->shelter->id)
-            ->set('distributionType', 'item')
-            ->set('itemId', $this->riceItem->id)
-            ->set('quantity', 5)
-            ->set('recipientType', 'group')
-            ->set('recipientNote', 'Kelompok Uji')
-            ->set('distributedAt', now()->format('Y-m-d\TH:i'))
+            ->set('createForm.shelter_id', $this->shelter->id)
+            ->set('createForm.distribution_type', 'item')
+            ->set('createForm.item_id', $this->riceItem->id)
+            ->set('createForm.quantity', 5)
+            ->set('createForm.recipient_type', 'group')
+            ->set('createForm.recipient_note', 'Kelompok Uji')
+            ->set('createForm.distributed_at', now()->format('Y-m-d\TH:i'))
             ->call('saveDistribution')
             ->assertForbidden();
 
@@ -665,10 +665,10 @@ class DistributionManagementTest extends TestCase
 
         Livewire::actingAs($this->otherCoordinator)
             ->test(DistributionManagement::class)
-            ->set('editDistributionId', $dist->id)
-            ->set('editQuantity', 2)
-            ->set('editRecipientType', 'group')
-            ->set('editRecipientNote', 'Diubah paksa')
+            ->set('editForm.id', $dist->id)
+            ->set('editForm.quantity', 2)
+            ->set('editForm.recipient_type', 'group')
+            ->set('editForm.recipient_note', 'Diubah paksa')
             ->call('updateDistribution')
             ->assertForbidden();
 
@@ -679,7 +679,7 @@ class DistributionManagementTest extends TestCase
 
         Livewire::actingAs($this->otherCoordinator)
             ->test(DistributionManagement::class)
-            ->set('cancelDistributionId', $dist->id)
+            ->set('activeDistribution', $dist)
             ->set('cancelReason', 'Mencoba membatalkan penyaluran posko lain')
             ->call('confirmCancel')
             ->assertForbidden();
