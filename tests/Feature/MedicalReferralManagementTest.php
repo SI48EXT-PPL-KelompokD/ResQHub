@@ -10,8 +10,10 @@ use App\Models\MedicalReferral;
 use App\Models\Refugee;
 use App\Models\User;
 use App\Notifications\MedicalReferralCreatedNotification;
+use App\Services\MedicalReferralService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -23,6 +25,30 @@ class MedicalReferralManagementTest extends TestCase
     {
         parent::setUp();
         $this->seed();
+    }
+
+    public function test_stale_referral_cannot_cancel_a_journey_already_in_progress(): void
+    {
+        $referral = MedicalReferral::factory()->create();
+        $service = app(MedicalReferralService::class);
+        $service->updateReferralStatus($referral->creator, $referral->fresh(), [
+            'status' => MedicalReferral::STATUS_DALAM_PERJALANAN,
+        ]);
+
+        $this->expectException(ValidationException::class);
+        $service->cancelReferral($referral->creator, $referral, 'Perubahan tujuan');
+    }
+
+    public function test_cancelled_referral_cannot_be_reopened_from_a_stale_form(): void
+    {
+        $referral = MedicalReferral::factory()->create();
+        $service = app(MedicalReferralService::class);
+        $service->cancelReferral($referral->creator, $referral->fresh(), 'Perubahan tujuan');
+
+        $this->expectException(ValidationException::class);
+        $service->updateReferralStatus($referral->creator, $referral, [
+            'status' => MedicalReferral::STATUS_DALAM_PERJALANAN,
+        ]);
     }
 
     public function test_nakes_can_create_referral_from_health_check_and_notify_coordinator(): void

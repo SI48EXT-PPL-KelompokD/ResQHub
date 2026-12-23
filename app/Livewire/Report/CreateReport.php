@@ -3,6 +3,7 @@
 namespace App\Livewire\Report;
 
 use App\Http\Requests\DisasterReport\StoreDisasterReportRequest;
+use App\Livewire\Report\Concerns\ManagesReportPhotos;
 use App\Models\DisasterReport;
 use App\Services\DisasterReportService;
 use Livewire\Attributes\Layout;
@@ -14,6 +15,7 @@ use Livewire\WithFileUploads;
 #[Title('Buat Laporan Kejadian - ResQHub')]
 class CreateReport extends Component
 {
+    use ManagesReportPhotos;
     use WithFileUploads;
 
     public string $disaster_type = '';
@@ -32,42 +34,11 @@ class CreateReport extends Component
 
     public string $occurred_at = '';
 
-    /** Foto terpilih yang akan dikirim (maks 3). */
-    public array $photos = [];
-
-    /** Penampung pilihan file baru sebelum digabung ke $photos. */
-    public array $newPhotos = [];
-
     public function mount(): void
     {
         $this->authorize('create', DisasterReport::class);
 
         $this->occurred_at = now()->format('Y-m-d\TH:i');
-    }
-
-    public function updatedNewPhotos(): void
-    {
-        $this->validate([
-            'newPhotos.*' => ['image', 'mimes:jpg,jpeg,png', 'max:2048'],
-        ], [
-            'newPhotos.*.image' => 'File harus berupa gambar.',
-            'newPhotos.*.mimes' => 'Foto harus berformat JPG atau PNG.',
-            'newPhotos.*.max' => 'Ukuran setiap foto maksimal 2 MB.',
-        ]);
-
-        $this->photos = array_values(array_merge($this->photos, $this->newPhotos));
-        $this->newPhotos = [];
-
-        if (count($this->photos) > DisasterReport::MAX_PHOTOS) {
-            $this->photos = array_slice($this->photos, 0, DisasterReport::MAX_PHOTOS);
-            $this->addError('photos', 'Maksimal '.DisasterReport::MAX_PHOTOS.' foto per laporan.');
-        }
-    }
-
-    public function removePhoto(int $index): void
-    {
-        unset($this->photos[$index]);
-        $this->photos = array_values($this->photos);
     }
 
     public function save(DisasterReportService $service)

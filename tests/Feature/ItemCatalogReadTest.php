@@ -12,7 +12,10 @@ class ItemCatalogReadTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function admin(): User { return User::factory()->create(['role' => 'admin']); }
+    private function admin(): User
+    {
+        return User::factory()->create(['role' => 'admin']);
+    }
 
     public function test_admin_can_see_paginated_catalog(): void
     {

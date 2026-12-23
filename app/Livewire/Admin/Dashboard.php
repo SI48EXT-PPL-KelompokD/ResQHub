@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Admin;
 
+use App\Models\AssemblyPoint;
 use App\Models\DisasterReport;
 use App\Models\GoodsDonation;
 use App\Models\Shelter;
@@ -85,6 +86,7 @@ class Dashboard extends Component
             'urgentNeeds' => $this->urgentNeeds($shelterIds),
             'lowStocks' => $this->lowStocks($shelterIds),
             'brokenFacilities' => $this->brokenFacilities($shelterIds),
+            'assemblyPoints' => $this->assemblyPoints($user),
             'triageSummary' => app(HealthCheckService::class)->getDailyTriageSummary($user),
             'referralSummary' => app(MedicalReferralService::class)->getSummary($user),
             'mapPoints' => $this->mapPoints($shelterIds),
@@ -103,6 +105,20 @@ class Dashboard extends Component
             ->broken()
             ->whereIn('shelter_id', $shelterIds)
             ->latest('updated_at')
+            ->limit(5)
+            ->get();
+    }
+
+    /**
+     * Titik kumpul milik koordinator pada kejadian aktif, yang tidak aman di urutan teratas (PBI-06).
+     */
+    private function assemblyPoints(User $user): Collection
+    {
+        return AssemblyPoint::visible()
+            ->with('shelter:id,name')
+            ->where('coordinator_id', $user->id)
+            ->orderByRaw("CASE WHEN status = 'tidak_aman' THEN 0 ELSE 1 END")
+            ->latest('id')
             ->limit(5)
             ->get();
     }

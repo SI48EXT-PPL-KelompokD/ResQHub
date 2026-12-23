@@ -98,11 +98,12 @@ class Stock extends Model
 
         if ($avgDaily > 0) {
             $days = round($this->quantity / $avgDaily, 1);
+
             return [
                 'days' => $days,
                 'avg_daily' => round($avgDaily, 1),
                 'total_3d' => $totalOut,
-                'label' => $days . ' hari',
+                'label' => $days.' hari',
                 'is_low' => $days <= 3,
             ];
         }
@@ -136,4 +137,3 @@ class Stock extends Model
         return $this->quantity == 0 && ! $this->hasOpenNeeds();
     }
 }
-

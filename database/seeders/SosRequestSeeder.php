@@ -2,9 +2,9 @@
 
 namespace Database\Seeders;
 
+use Carbon\Carbon;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
-use Carbon\Carbon;
 
 class SosRequestSeeder extends Seeder
 {
@@ -65,7 +65,7 @@ class SosRequestSeeder extends Seeder
 
         DB::table('sos_requests')->upsert($sos, ['id'], [
             'requester_id', 'disaster_event_id', 'help_type', 'people_count', 'has_vulnerable',
-            'lat', 'lng', 'phone_number', 'note', 'status', 'cancel_reason', 'updated_at'
+            'lat', 'lng', 'phone_number', 'note', 'status', 'cancel_reason', 'updated_at',
         ]);
     }
 }

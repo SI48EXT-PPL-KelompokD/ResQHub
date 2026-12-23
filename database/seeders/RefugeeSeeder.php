@@ -2,9 +2,9 @@
 
 namespace Database\Seeders;
 
+use Carbon\Carbon;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
-use Carbon\Carbon;
 
 class RefugeeSeeder extends Seeder
 {
@@ -89,7 +89,7 @@ class RefugeeSeeder extends Seeder
 
         DB::table('refugees')->upsert($refugees, ['id'], [
             'shelter_id', 'head_name', 'nik', 'members', 'infants', 'elderly', 'pregnant', 'disabled',
-            'status', 'checked_in_at', 'checked_out_at', 'delete_reason', 'deleted_at', 'updated_at'
+            'status', 'checked_in_at', 'checked_out_at', 'delete_reason', 'deleted_at', 'updated_at',
         ]);
 
         $movements = [
@@ -136,7 +136,7 @@ class RefugeeSeeder extends Seeder
         ];
 
         DB::table('refugee_movements')->upsert($movements, ['id'], [
-            'refugee_id', 'from_shelter_id', 'to_shelter_id', 'type', 'created_by', 'updated_at'
+            'refugee_id', 'from_shelter_id', 'to_shelter_id', 'type', 'created_by', 'updated_at',
         ]);
     }
 }

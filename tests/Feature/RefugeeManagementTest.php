@@ -6,6 +6,7 @@ use App\Livewire\Admin\RefugeeManagement;
 use App\Models\Refugee;
 use App\Models\Shelter;
 use App\Models\User;
+use App\Services\RefugeeService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -105,6 +106,23 @@ class RefugeeManagementTest extends TestCase
         $detailResponse->assertOk()
             ->assertJsonPath('masked_nik', '3204********0001')
             ->assertJsonPath('data.movements.0.type', 'masuk');
+    }
+
+    public function test_family_edits_from_two_tabs_use_latest_occupancy(): void
+    {
+        $user = User::where('email', 'koordinator.budi@resqhub.id')->firstOrFail();
+        $refugee = Refugee::findOrFail(1);
+        $initial = $refugee->shelter->occupancy;
+        $service = app(RefugeeService::class);
+
+        foreach ([6, 5] as $members) {
+            $service->updateFamilyData($user, clone $refugee, [
+                'head_name' => $refugee->head_name,
+                'members' => $members,
+            ]);
+        }
+
+        $this->assertSame($initial + 5 - $refugee->members, $refugee->shelter->fresh()->occupancy);
     }
 
     public function test_koordinator_can_update_family_data_and_occupancy_adjusts_automatically(): void
@@ -332,7 +350,7 @@ class RefugeeManagementTest extends TestCase
             ->assertDontSee('Rahmat Hidayat')
             ->set('statusFilter', 'pindah')
             ->assertSee('Rahmat Hidayat')
-            ->assertSee('Pindah ke ' . $shelter2->name)
+            ->assertSee('Pindah ke '.$shelter2->name)
             ->set('shelterFilter', (string) $shelter2->id)
             ->set('statusFilter', 'di_posko')
             ->assertSee('Rahmat Hidayat');
@@ -363,4 +381,3 @@ class RefugeeManagementTest extends TestCase
         $this->assertEquals('di_posko', $refugee3->effectiveStatusForShelter(1));
     }
 }
-

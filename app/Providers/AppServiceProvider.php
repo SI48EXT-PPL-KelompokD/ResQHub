@@ -2,19 +2,19 @@
 
 namespace App\Providers;
 
-use App\Models\DonationAccount;
 use App\Models\AssemblyPoint;
-use App\Policies\AssemblyPointPolicy;
+use App\Models\DonationAccount;
 use App\Models\FundDonation;
+use App\Policies\AssemblyPointPolicy;
 use App\Policies\DonationAccountPolicy;
 use App\Policies\FundDonationPolicy;
+use Carbon\Carbon;
 use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Database\Events\ConnectionEstablished;
 use Illuminate\Notifications\Messages\MailMessage;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Event;
-use Illuminate\Database\Events\ConnectionEstablished;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -33,7 +33,7 @@ class AppServiceProvider extends ServiceProvider
     {
         // Seluruh pesan validasi dan format tanggal memakai Bahasa Indonesia.
         app()->setLocale('id');
-        \Carbon\Carbon::setLocale('id');
+        Carbon::setLocale('id');
 
         // Daftarkan fungsi matematika trigonometri untuk koneksi SQLite (Rumus Haversine posko evakuasi)
         Event::listen(ConnectionEstablished::class, function (ConnectionEstablished $event) {

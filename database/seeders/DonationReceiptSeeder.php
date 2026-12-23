@@ -2,9 +2,9 @@
 
 namespace Database\Seeders;
 
+use Carbon\Carbon;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
-use Carbon\Carbon;
 
 class DonationReceiptSeeder extends Seeder
 {
@@ -41,7 +41,7 @@ class DonationReceiptSeeder extends Seeder
 
         DB::table('donation_receipts')->upsert($receipts, ['id'], [
             'goods_donation_id', 'shelter_id', 'qty_good', 'qty_damaged',
-            'received_by', 'received_at', 'cancel_reason', 'updated_at'
+            'received_by', 'received_at', 'cancel_reason', 'updated_at',
         ]);
     }
 }

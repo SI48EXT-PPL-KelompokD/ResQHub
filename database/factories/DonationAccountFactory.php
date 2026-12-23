@@ -22,7 +22,7 @@ class DonationAccountFactory extends Factory
                 'Bank Negara Indonesia (BNI)',
             ]),
             'account_number' => fake()->unique()->numerify('####-##-######'),
-            'account_holder' => 'BPBD ' . fake()->city() . ' Peduli Bencana',
+            'account_holder' => 'BPBD '.fake()->city().' Peduli Bencana',
             'notes' => fake()->optional()->sentence(),
             'is_active' => true,
         ];

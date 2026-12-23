@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Models\Item;
 use App\Models\Shelter;
 use App\Models\Stock;
 use App\Models\StockMovement;
@@ -119,7 +118,7 @@ class StockService
                     'stock_id' => $stock->id,
                     'type' => 'penyesuaian',
                     'quantity' => $diff,
-                    'reason' => 'Penyesuaian stok: ' . $reason,
+                    'reason' => 'Penyesuaian stok: '.$reason,
                     'donation_receipt_id' => null,
                     'distribution_id' => null,
                     'created_by' => $user->id,
@@ -139,7 +138,7 @@ class StockService
     {
         if ($stock->quantity > 0) {
             throw ValidationException::withMessages([
-                'stock' => 'Stok tidak dapat dihapus karena masih memiliki jumlah barang tersisa (' . $stock->quantity . '). Lakukan penyesuaian stok menjadi 0 terlebih dahulu jika barang rusak atau habis.',
+                'stock' => 'Stok tidak dapat dihapus karena masih memiliki jumlah barang tersisa ('.$stock->quantity.'). Lakukan penyesuaian stok menjadi 0 terlebih dahulu jika barang rusak atau habis.',
             ]);
         }
 
@@ -152,4 +151,3 @@ class StockService
         return (bool) $stock->delete();
     }
 }
-

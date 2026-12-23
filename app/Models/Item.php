@@ -2,10 +2,10 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Builder;
 
 class Item extends Model
 {
@@ -27,9 +27,20 @@ class Item extends Model
         ];
     }
 
-    public function aidNeeds(): HasMany { return $this->hasMany(AidNeed::class); }
-    public function aidPackageItems(): HasMany { return $this->hasMany(AidPackageItem::class); }
-    public function stocks(): HasMany { return $this->hasMany(Stock::class); }
+    public function aidNeeds(): HasMany
+    {
+        return $this->hasMany(AidNeed::class);
+    }
+
+    public function aidPackageItems(): HasMany
+    {
+        return $this->hasMany(AidPackageItem::class);
+    }
+
+    public function stocks(): HasMany
+    {
+        return $this->hasMany(Stock::class);
+    }
 
     /**
      * Barang dianggap terpakai jika pernah dipakai di kebutuhan, paket, atau tercatat di stok posko.

@@ -2,17 +2,14 @@
 
 namespace App\Http\Requests\MedicalReferral;
 
-use App\Models\User;
+use App\Models\MedicalReferral;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreMedicalReferralRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        /** @var User|null $user */
-        $user = $this->user();
-
-        return $user !== null && $user->isNakes();
+        return $this->user()?->can('create', MedicalReferral::class) ?? false;
     }
 
     /**

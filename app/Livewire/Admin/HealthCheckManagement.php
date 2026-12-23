@@ -23,30 +23,46 @@ class HealthCheckManagement extends Component
 
     // Filters
     public string $shelterFilter = '';
+
     public string $shelterSearch = '';
+
     public string $triageFilter = '';
+
     public string $dateFilter = '';
+
     public string $search = '';
 
     // Panel & Modal state
     public string $panelMode = 'create'; // 'create' | 'edit' | 'history'
+
     public bool $showDeleteModal = false;
 
     // Form fields
     public ?int $healthCheckId = null;
+
     public string|int $refugee_id = '';
+
     public string $refugeeSearch = '';
+
     public string $complaint = '';
+
     public string|float $temperature = '';
+
     public string $blood_pressure = '';
+
     public string|int $pulse = '';
+
     public string $triage = 'hijau';
+
     public string $action = '';
+
     public string $delete_reason = 'Salah memilih pengungsi';
 
     // Selected entities
     public ?HealthCheck $selectedCheck = null;
+
     public ?Refugee $historyRefugee = null;
+
     public ?array $notification = null;
 
     public function mount(HealthCheckService $healthCheckService): void
@@ -358,4 +374,3 @@ class HealthCheckManagement extends Component
         ]);
     }
 }
-
